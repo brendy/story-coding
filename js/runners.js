@@ -206,7 +206,8 @@
   }
 
   /** 여러 세계에서 모두 실행하고 채점한다. */
-  function grade(lang, code, lines, problem, words, hintsUsed) {
+  function grade(lang, code, lines, problem, storyWords, hintsUsed) {
+    const words = Object.assign({}, storyWords, problem.words);
     const runs = problem.worlds.map((spec) => {
       const world = new World(spec, words);
       const { error } = run(lang, code, world, problem.hidden);

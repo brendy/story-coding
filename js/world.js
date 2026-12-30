@@ -16,7 +16,7 @@
   /** 지도 문자를 세계 정보로 바꾼다. 문자 뜻은 docs/teacher-guide.md 참고 */
   function parse(spec) {
     const rows = spec.map.length, cols = spec.map[0].length;
-    const w = { rows, cols, walls: new Set(), items: {}, targets: [], goal: null, values: {}, hero: null };
+    const w = { rows, cols, walls: new Set(), items: {}, targets: [], goal: null, values: {}, actors: {}, hero: null };
     spec.map.forEach((line, i) => {
       if (line.length !== cols) throw new Error('지도의 줄 길이가 서로 달라요: "' + line + '"');
       const y = rows - i;
@@ -29,6 +29,7 @@
         else if (ch >= '2' && ch <= '9') w.items[k] = +ch;
         else if (ch === 'T') w.targets.push(k);
         else if (ch === 'G') w.goal = k;
+        else if (spec.actors && ch in spec.actors) { w.walls.add(k); w.actors[k] = spec.actors[ch]; } // 등장인물은 벽처럼 길을 막는다
         else if (spec.values && ch in spec.values) w.values[k] = spec.values[ch];
         else throw new Error('지도에 모르는 문자가 있어요: ' + ch);
       });

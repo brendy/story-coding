@@ -9,6 +9,10 @@
   const EMPTY = { python: '# 여기에 코드를 써 보세요\n', javascript: '// 여기에 코드를 써 보세요\n', swift: '// 여기에 코드를 써 보세요\n' };
   const pid = (s, n) => s.id + '/' + n;
   let speed = 2, leave = null;
+  const wordsOf = (s, p) => Object.assign({}, s.words, p.words);
+  const face = (id) => `<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${FACES[id]}</svg>`;
+  /** 대사 목록. 말하는 사람이 ''이면 해설 */
+  const script = (s, list) => list.map(([who, text]) => who ? `<div class="say">${face(who)}<p><b>${esc(s.cast[who])}</b>${esc(text)}</p></div>` : `<p class="nar">${esc(text)}</p>`).join('');
 
   /* ---------- 처음 화면 ---------- */
   function home() {
@@ -21,12 +25,12 @@
       <p class="progress"><strong>${done}</strong> / ${total} 문제 해결</p></section>
       <div class="books">${STORIES.map((s, i) => `<section class="book t-${s.id}" aria-labelledby="b-${s.id}">
         <div class="cover" data-i="${i}"></div>
-        <div class="book-body"><p class="genre">${esc(s.genre)} · ${esc(s.concept)}</p><h2 id="b-${s.id}">${esc(s.title)}</h2><p>${esc(s.intro)}</p>
+        <div class="book-body"><p class="genre">${esc(s.genre)} · ${esc(s.concept)}</p><h2 id="b-${s.id}">${esc(s.title)}</h2><p>${esc(s.intro)}</p><div class="cast" role="img" aria-label="등장인물">${Object.keys(s.cast).filter((c) => !['wolfgran', 'momturtle', 'ttoreu'].includes(c)).map(face).join('')}</div>
         <ol class="chapters">${s.problems.map((p, n) => { const r = Store.score(pid(s, n + 1)); return `<li><a href="#/p/${s.id}/${n + 1}"><span class="no">${n + 1}</span><span>${esc(p.title)}</span><span class="pt">${r ? r.score + '점' : ''}</span></a></li>`; }).join('')}</ol></div>
       </section>`).join('')}</div>`;
     main.querySelectorAll('.cover').forEach((el) => {
       const s = STORIES[el.dataset.i], p = s.problems[s.problems.length - 1];
-      new Board(el, s.id).load(new World(p.worlds[0], s.words), s.title + ' 장면');
+      new Board(el, s.id, p.art).load(new World(p.worlds[0], wordsOf(s, p)), s.title + ' 장면');
     });
   }
 
@@ -45,7 +49,7 @@
 
   /* ---------- 문제 풀기 ---------- */
   function play(story, n) {
-    const p = story.problems[n - 1], id = pid(story, n), hidden = p.hidden || [];
+    const p = story.problems[n - 1], id = pid(story, n), hidden = p.hidden || [], W = wordsOf(story, p);
     document.title = p.title + ' · 이야기 코딩';
     if (['Sk', 'Blocks', 'CodeMirror', 'acorn'].some((k) => !window[k])) { // 외부 도구를 못 불러온 경우
       main.className = 'rank';
@@ -56,7 +60,8 @@
     main.innerHTML = `
       <nav class="steps" aria-label="${esc(story.title)} 문제 목록"><strong>${esc(story.title)}</strong>${story.problems.map((q, i) => `<a href="#/p/${story.id}/${i + 1}" title="${esc(q.title)}"${i + 1 === n ? ' aria-current="page"' : ''} class="${Store.score(pid(story, i + 1)) ? 'done' : ''}">${i + 1}</a>`).join('')}</nav>
       <div class="cols"><section class="left">
-        <h1>${n}. ${esc(p.title)}</h1><p class="story">${esc(p.story)}</p>
+        <h1>${n}. ${esc(p.title)}</h1><details class="scene" open><summary>이야기</summary><p class="nar">${esc(p.story)}</p>${script(story, p.talk)}</details>
+        <p class="task"><b>할 일</b> ${esc(p.task)}</p>
         <div class="boardbar"><div class="worlds" role="group" aria-label="세계 고르기"></div><span class="bag" aria-live="polite"></span></div>
         <div class="board"></div>
         <ul class="goals"></ul><div class="result" aria-live="polite"></div>
@@ -72,7 +77,8 @@
         <div class="card hints"><h2>힌트</h2><ol></ol><button class="quiet hint"></button></div>
       </section></div>`;
 
-    const board = new Board($('.board'), story.id);
+    const board = new Board($('.board'), story.id, p.art);
+    Sound.music(p.music || null);
     let lang = Store.lang, cm = null, wi = 0, res = null, fi = 0, timer = null, mark = null, base = null;
 
     const stop = () => { clearTimeout(timer); timer = null; $('.run').textContent = '▶ 실행'; };
@@ -85,14 +91,14 @@
       mark = cm.addLineClass(l, 'background', bad ? 'cm-now cm-bad' : 'cm-now'); cm.scrollIntoView({ line: l, ch: 0 }, 60);
     };
     const goals = (checks, final) => { $('.goals').innerHTML = checks.map((c) => `<li class="${final ? (c.ok ? 'ok' : 'no') : ''}">${esc(c.text)}</li>`).join(''); };
-    const bag = (f) => { $('.bag').textContent = f.carry ? `가진 ${story.words.item}: ${f.carry}` : ''; };
+    const bag = (f) => { $('.bag').textContent = f.carry ? `가진 ${W.item}: ${f.carry}` : ''; };
 
     function worlds() {
       $('.worlds').innerHTML = p.worlds.length < 2 ? '' : '<span>모든 세계에서 성공해야 해요</span>' + p.worlds.map((w, i) => `<button data-w="${i}" aria-pressed="${i === wi}" class="${res ? (res.runs[i].ok ? 'ok' : 'no') : ''}">세계 ${i + 1}</button>`).join('');
       $('.worlds').querySelectorAll('button').forEach((b) => { b.onclick = () => { stop(); wi = +b.dataset.w; fi = 0; unmark(); load(); if (res) { fi = 0; next(true); } }; });
     }
     function load() {
-      base = new World(p.worlds[wi], story.words);
+      base = new World(p.worlds[wi], W);
       board.load(base, `${p.title}. 가로 ${base.info.cols}칸, 세로 ${base.info.rows}칸`);
       goals(base.checks(), false); bag(base.frames[0]); worlds();
     }
@@ -107,12 +113,17 @@
       res.first = !Store.score(id);
       if (res.solved) res.best = Store.addScore(id, { score: res.score, lines, lang });
       wi = Math.max(0, res.runs.findIndex((r) => !r.ok)); fi = 0;
-      $('.result').innerHTML = ''; load();
+      $('.result').innerHTML = ''; load(); $('.scene').open = false;
       $('.board').scrollIntoView({ block: 'nearest' }); // 좁은 화면에서도 움직임이 보이게
       return true;
     }
     function show(ms) {
-      const f = res.runs[wi].world.frames[fi];
+      const f = res.runs[wi].world.frames[fi], b = res.runs[wi].world.frames[fi - 1];
+      if (b) {
+        if (f.x !== b.x || f.y !== b.y) Sound.fx('step', story.id); else if (f.d !== b.d) Sound.fx('turn');
+        if (f.carry > b.carry) Sound.fx('take'); else if (f.carry < b.carry) Sound.fx('put');
+        if (f.reports > b.reports) Sound.fx('report');
+      }
       board.show(f, ms); bag(f); highlight(f.loc);
     }
     function next(auto) {
@@ -126,11 +137,12 @@
       stop();
       const r = res.runs[wi], out = r.world.output;
       goals(r.checks, true); unmark();
+      Sound.fx(res.solved ? 'win' : r.error ? 'bump' : r.ok ? 'take' : 'lose');
       if (r.error) highlight(r.error.loc, true);
       const printed = out.length ? `<pre class="out" aria-label="출력">${esc(out.slice(0, 50).join('\n'))}</pre>` : '';
       if (res.solved) {
         const last = n === story.problems.length, si = STORIES.indexOf(story), nx = !last ? `#/p/${story.id}/${n + 1}` : STORIES[si + 1] ? `#/p/${STORIES[si + 1].id}/1` : '#/rank';
-        $('.result').innerHTML = `<div class="msg win"><p class="big"><b>${res.score}</b>점 ${res.best && !res.first ? '<span>최고 기록!</span>' : ''}</p>
+        $('.result').innerHTML = `<section class="after"><h2>${last ? '마지막 장면' : '다음 장면'}</h2>${script(story, p.after)}${last ? '<p class="end">끝</p>' : ''}</section><div class="msg win"><p class="big"><b>${res.score}</b>점 ${res.best && !res.first ? '<span>최고 기록!</span>' : ''}</p>
           <dl><dt>목표 달성</dt><dd>${res.parts.goal} / 70</dd><dt>간결한 코드 (${res.lines}줄, 기준 ${p.par}줄)</dt><dd>${res.parts.short} / 20</dd><dt>힌트 아끼기</dt><dd>${res.parts.hint} / 10</dd></dl>
           ${Store.me === Store.GUEST ? '<p>별명을 정하면 랭킹에 내 이름으로 올라가요. <button class="link name2">별명 정하기</button></p>' : ''}
           <p class="act"><a class="btn" href="${nx}">${!last ? '다음 문제' : STORIES[si + 1] ? '다음 이야기' : '랭킹 보기'}</a> <a href="#/rank/${id}">이 문제 랭킹</a></p></div>${printed}`;
@@ -181,11 +193,27 @@
       $('.hints ol').innerHTML = p.hints.slice(0, used).map((h) => `<li>${esc(h)}</li>`).join('');
       const b = $('.hint'); b.hidden = used >= p.hints.length;
       b.textContent = used < 2 ? `힌트 ${used + 1} 보기 (5점 줄어요)` : `힌트 ${used + 1} 보기 (점수는 그대로예요)`;
-      b.onclick = () => { Store.useHint(id); hints(); };
+      b.onclick = () => { Store.useHint(id); Sound.fx('hint'); hints(); };
     }
     hints(); editor();
     leave = () => { stop(); Blocks.unmount(); };
   }
+
+  /* ---------- 소리 ---------- */
+  const snd = $('#sound-dlg'), S = Store.sound;
+  const showSound = () => {
+    const off = !S.fxOn && !S.musicOn;
+    $('#sound-btn').textContent = off ? '소리 꺼짐' : '소리';
+    ['fx', 'music'].forEach((k) => { $(`#${k}-on`).checked = S[k + 'On']; $(`#${k}-vol`).value = S[k + 'Vol']; $(`#${k}-vol`).disabled = !S[k + 'On']; $(`#${k}-num`).textContent = S[k + 'Vol'] + '%'; });
+  };
+  ['fx', 'music'].forEach((k) => {
+    $(`#${k}-on`).onchange = (e) => { S[k + 'On'] = e.target.checked; Store.saveSound(); showSound(); Sound.apply(); if (k === 'fx') Sound.fx('take'); };
+    $(`#${k}-vol`).oninput = (e) => { S[k + 'Vol'] = +e.target.value; showSound(); Sound.apply(); };
+    $(`#${k}-vol`).onchange = () => { Store.saveSound(); if (k === 'fx') Sound.fx('take'); };
+  });
+  $('#sound-btn').onclick = () => snd.showModal();
+  $('#sound-close').onclick = () => snd.close();
+  snd.onclick = (e) => { if (e.target === snd) snd.close(); };
 
   /* ---------- 별명 ---------- */
   const dlg = $('#name-dlg');
@@ -204,9 +232,9 @@
     const h = decodeURIComponent(location.hash).split('/').slice(1);
     const s = STORIES.find((x) => x.id === h[1]), n = +h[2];
     const ok = s && s.problems[n - 1];
-    if (h[0] === 'p' && ok) play(s, n); else if (h[0] === 'rank') rank(ok ? pid(s, n) : ''); else home();
+    if (h[0] === 'p' && ok) play(s, n); else { Sound.music(null); if (h[0] === 'rank') rank(ok ? pid(s, n) : ''); else home(); }
     scrollTo(0, 0);
   }
   addEventListener('hashchange', route);
-  showName(); route();
+  showSound(); showName(); route();
 })();

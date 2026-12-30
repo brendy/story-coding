@@ -5,6 +5,8 @@
   const KEY = 'story-coding:v1', GUEST = '손님';
   let db = { me: GUEST, users: {}, drafts: {}, lang: 'blocks' };
   try { db = Object.assign(db, JSON.parse(localStorage.getItem(KEY)) || {}); } catch (e) { /* 저장된 값이 없거나 망가짐 */ }
+  const SOUND = { fxOn: true, fxVol: 70, musicOn: true, musicVol: 40 };
+  db.sound = Object.assign({}, SOUND, db.sound);
   const save = () => { try { localStorage.setItem(KEY, JSON.stringify(db)); return true; } catch (e) { return false; } };
   const user = (n) => (db.users['@' + n] = db.users['@' + n] || { scores: {}, hints: {} });
   const better = (a, b) => !b || a.score > b.score || (a.score === b.score && a.lines < b.lines);
@@ -13,6 +15,8 @@
     GUEST,
     get me() { return db.me; },
     get lang() { return db.lang; }, set lang(v) { db.lang = v; save(); },
+    sound: db.sound,
+    saveSound: save,
     rename(raw) {
       const name = raw.replace(/[^\p{L}\p{N} _-]/gu, '').trim().slice(0, 12);
       if (!name) return null;

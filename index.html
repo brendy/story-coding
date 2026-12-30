@@ -10,8 +10,12 @@
 <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-<header class="top"><a class="brand" href="#/">이야기 코딩</a><nav><a href="#/">이야기</a><a href="#/rank">랭킹</a><button id="name-btn" title="별명 바꾸기"></button></nav></header>
+<header class="top"><a class="brand" href="#/">이야기 코딩</a><nav><a href="#/">이야기</a><a href="#/rank">랭킹</a><button id="sound-btn" class="plain" title="효과음과 배경음악 설정">소리</button><button id="name-btn" title="별명 바꾸기"></button></nav></header>
 <main id="main"><p>불러오는 중이에요…</p></main>
+<dialog id="sound-dlg" aria-labelledby="sound-h"><h2 id="sound-h">소리 설정</h2>
+<div class="snd"><label><input type="checkbox" id="fx-on"> 효과음</label><input type="range" id="fx-vol" min="0" max="100" step="5" aria-label="효과음 크기"><output id="fx-num"></output></div>
+<div class="snd"><label><input type="checkbox" id="music-on"> 배경음악</label><input type="range" id="music-vol" min="0" max="100" step="5" aria-label="배경음악 크기"><output id="music-num"></output></div>
+<p class="small">배경음악은 문제 화면에서 나오고, 문제마다 곡이 달라요.</p><div class="row"><button type="button" id="sound-close" class="btn">닫기</button></div></dialog>
 <dialog id="name-dlg" aria-labelledby="name-h"><form id="name-form"><h2 id="name-h">별명 정하기</h2>
 <p>랭킹에 보일 이름이에요. 실명이나 학번 대신 별명을 써 주세요. 이 기기에만 저장돼요.</p>
 <label class="field">별명 (12자까지) <input id="name-in" maxlength="12" autocomplete="off"></label><p id="name-err" class="err" role="alert"></p>
@@ -39,8 +43,10 @@
 <script src="js/swift.js"></script>
 <script src="js/runners.js"></script>
 <script src="js/blocks.js"></script>
+<script src="js/art.js"></script>
 <script src="js/board.js"></script>
 <script src="js/store.js"></script>
+<script src="js/sound.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

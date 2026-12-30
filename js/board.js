@@ -4,8 +4,8 @@
   // 모든 그림은 64×64 칸 기준이고, 주인공은 위에서 본 모습으로 오른쪽(동쪽)을 본다.
   const ART = {
     forest: {
-      hero: '<path d="M10 32C10 16 24 12 34 14C46 16 52 26 54 32C52 38 46 48 34 50C24 52 10 48 10 32Z" fill="#C8372D"/><path d="M8 32L20 24V40Z" fill="#9E2620"/><circle cx="38" cy="32" r="12" fill="#F6D2B0"/><path d="M28 26C32 20 38 20 40 21L32 32L40 43C38 44 32 44 28 38Z" fill="#5B3420"/><circle cx="44" cy="27" r="2" fill="#2B1B12"/><circle cx="44" cy="37" r="2" fill="#2B1B12"/>',
-      item: '<path d="M18 36C16 26 26 22 32 25C38 20 49 25 46 34C50 42 40 47 33 43C26 47 18 44 18 36Z" fill="#D99A4E"/><path d="M24 34C26 30 30 30 32 32M36 30C39 30 41 32 41 35" stroke="#A8692A" stroke-width="2.5" fill="none" stroke-linecap="round"/>',
+      hero: '<path d="M34 12C20 8 8 16 4 32C8 48 20 56 34 52Z" fill="#9E2620"/><path d="M8 32H26M12 22L26 26M12 42L26 38" stroke="#7E1C17" stroke-width="2.5"/><rect x="36" y="46" width="18" height="13" rx="4" fill="#A8713B"/><path d="M38 52H52" stroke="#E9C58A" stroke-width="3"/><circle cx="45" cy="46" r="5" fill="#F6D2B0"/><circle cx="44" cy="17" r="5" fill="#F6D2B0"/><circle cx="43" cy="32" r="16" fill="#F6D2B0"/><circle cx="53" cy="27" r="2.2" fill="#2B1B12"/><circle cx="53" cy="37" r="2.2" fill="#2B1B12"/><path d="M42 14C28 12 18 20 14 32C18 44 28 52 42 50C49 46 49 40 47 32C49 24 49 18 42 14Z" fill="#D8453A"/>',
+      item: PROPS.flower,
       wall: '<rect x="28" y="42" width="8" height="16" fill="#6B4A2E"/><path d="M32 4L50 28H42L56 48H8L22 28H14Z" fill="#3E6B45"/><path d="M32 4L50 28H42L56 48H32Z" fill="#325A3A"/>',
       goal: '<path d="M10 30L32 10L54 30V56H10Z" fill="#E9C58A"/><path d="M4 32L32 6L60 32L55 37L32 16L9 37Z" fill="#8E3B2C"/><rect x="26" y="38" width="12" height="18" rx="6" fill="#6B4A2E"/><rect x="42" y="36" width="8" height="8" fill="#FFF0A8"/>',
       target: '<ellipse cx="32" cy="36" rx="23" ry="17" fill="#8A6238"/><ellipse cx="32" cy="34" rx="15" ry="10" fill="#5F4124"/><path d="M12 30L22 42M52 30L42 44M28 52L38 48" stroke="#C49A62" stroke-width="3" stroke-linecap="round"/>',
@@ -40,7 +40,12 @@
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   class Board {
-    constructor(el, storyId) { this.el = el; this.art = ART[storyId] || ART.forest; this.floor = FLOOR[storyId] || FLOOR.forest; }
+    /** props: 문제마다 바꿔 쓰는 그림. 예: { item: 'flower', goal: 'sign' } (js/art.js의 PROPS) */
+    constructor(el, storyId, props) {
+      this.el = el; this.art = Object.assign({}, ART[storyId] || ART.forest);
+      Object.keys(props || {}).forEach((k) => { this.art[k] = PROPS[props[k]]; });
+      this.floor = FLOOR[storyId] || FLOOR.forest;
+    }
 
     /** 처음 모습 그리기 */
     load(world, label) {
@@ -52,7 +57,7 @@
       for (let y = 1; y <= w.rows; y++) for (let x = 1; x <= w.cols; x++) s += `<rect x="${(x - 1) * S}" y="${(w.rows - y) * S}" width="${S + 0.5}" height="${S + 0.5}" fill="${this.floor[(x + y) % 2]}"/>`;
       if (w.goal) s += put(w.goal, this.art.goal);
       w.targets.forEach((k) => { s += put(k, this.art.target); });
-      w.walls.forEach((k) => { s += put(k, this.art.wall); });
+      w.walls.forEach((k) => { s += put(k, w.actors[k] ? FACES[w.actors[k]] : this.art.wall); });
       Object.keys(w.values).forEach((k) => { s += put(k, `<circle cx="32" cy="32" r="21" fill="#fff" fill-opacity=".85"/><text x="32" y="41" class="b-num">${esc(w.values[k])}</text>`); });
       s += '<g class="b-items"></g><g class="b-hero"><g class="b-turn">' + this.art.hero + '</g></g><g class="b-say"></g>';
       this.el.innerHTML = `<svg viewBox="0 0 ${w.cols * S} ${w.rows * S}" role="img" aria-label="${esc(label || '격자 세계')}" style="aspect-ratio:${w.cols}/${w.rows}">${s}</svg>`;
