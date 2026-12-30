@@ -37,12 +37,16 @@
     mars: ['#EDB890', '#E5AB80'], sea: ['#AEDDE3', '#9ED3DB'],
   };
   const S = 64;
+  const DUST = { forest: '#B9A77E', museum: '#C9BDA6', mars: '#C9774B' };
+  const HOP = ['translate(0px,0px) scale(1)', 'translate(0px,-9px) scale(.97,1.06)', 'translate(0px,0px) scale(1.06,.94)', 'translate(0px,0px) scale(1)'];
+  const calm = window.matchMedia ? matchMedia('(prefers-reduced-motion: reduce)') : { matches: false };
+  const still = () => calm.matches; // 기기에서 ‘동작 줄이기’를 켠 경우
   const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
   class Board {
     /** props: 문제마다 바꿔 쓰는 그림. 예: { item: 'flower', goal: 'sign' } (js/art.js의 PROPS) */
     constructor(el, storyId, props) {
-      this.el = el; this.art = Object.assign({}, ART[storyId] || ART.forest);
+      this.el = el; this.kind = storyId; this.art = Object.assign({}, ART[storyId] || ART.forest);
       Object.keys(props || {}).forEach((k) => { this.art[k] = PROPS[props[k]]; });
       this.floor = FLOOR[storyId] || FLOOR.forest;
     }
@@ -52,30 +56,121 @@
       const w = this.info = world.info;
       const at = (x, y) => `translate(${(x - 1) * S} ${(w.rows - y) * S})`;
       this.at = at;
-      const put = (k, body) => { const [x, y] = k.split(',').map(Number); return `<g transform="${at(x, y)}">${body}</g>`; };
+      const put = (k, body, cls) => { const [x, y] = k.split(',').map(Number); return `<g transform="${at(x, y)}"><g${cls ? ` class="b-live ${cls}" data-k="${k}" style="animation-delay:${-((x * 5 + y * 3) % 7) * 230}ms"` : ''}>${body}</g></g>`; };
       let s = '';
       for (let y = 1; y <= w.rows; y++) for (let x = 1; x <= w.cols; x++) s += `<rect x="${(x - 1) * S}" y="${(w.rows - y) * S}" width="${S + 0.5}" height="${S + 0.5}" fill="${this.floor[(x + y) % 2]}"/>`;
-      if (w.goal) s += put(w.goal, this.art.goal);
-      w.targets.forEach((k) => { s += put(k, this.art.target); });
-      w.walls.forEach((k) => { s += put(k, w.actors[k] ? FACES[w.actors[k]] : this.art.wall); });
-      Object.keys(w.values).forEach((k) => { s += put(k, `<circle cx="32" cy="32" r="21" fill="#fff" fill-opacity=".85"/><text x="32" y="41" class="b-num">${esc(w.values[k])}</text>`); });
-      s += '<g class="b-items"></g><g class="b-hero"><g class="b-turn">' + this.art.hero + '</g></g><g class="b-say"></g>';
+      if (w.goal) s += put(w.goal, this.art.goal, 'b-goal');
+      w.targets.forEach((k) => { s += put(k, this.art.target, 'b-target'); });
+      w.walls.forEach((k) => { s += w.actors[k] ? put(k, FACES[w.actors[k]], 'b-actor') : put(k, this.art.wall); });
+      Object.keys(w.values).forEach((k) => { s += put(k, `<circle cx="32" cy="32" r="21" fill="#fff" fill-opacity=".85"/><text x="32" y="41" class="b-num">${esc(w.values[k])}</text>`, 'b-val'); });
+      s += '<g class="b-items"></g><g class="b-under"></g><g class="b-hero"><ellipse class="b-shadow" cx="32" cy="46" rx="20" ry="9"/><g class="b-hop"><g class="b-turn"><g class="b-gait">' + this.art.hero + '</g></g></g></g><g class="b-over"></g><g class="b-say"></g>';
       this.el.innerHTML = `<svg viewBox="0 0 ${w.cols * S} ${w.rows * S}" role="img" aria-label="${esc(label || '격자 세계')}" style="aspect-ratio:${w.cols}/${w.rows}">${s}</svg>`;
-      this.items = this.el.querySelector('.b-items'); this.hero = this.el.querySelector('.b-hero');
-      this.turn = this.el.querySelector('.b-turn'); this.sayEl = this.el.querySelector('.b-say');
-      this.angle = null; this.lastItems = null;
+      const q = (c) => this.el.querySelector('.b-' + c);
+      this.items = q('items'); this.hero = q('hero'); this.hop = q('hop'); this.turn = q('turn'); this.gait = q('gait');
+      this.shadow = q('shadow'); this.under = q('under'); this.over = q('over'); this.sayEl = q('say');
+      this.angle = null; this.last = null; this.drawn = {}; this.itemEls = {};
       this.show(world.frames[0], 0);
     }
+
+    /* ---------- 움직임 ---------- */
+    /** 그림 하나를 잠깐 움직인다. frames의 값은 모두 CSS transform */
+    play(el, frames, ms, more) {
+      if (!el || !el.animate || still()) return null;
+      return el.animate(frames.map((f) => typeof f === 'string' ? { transform: f } : f), Object.assign({ duration: ms, easing: 'ease-out' }, more));
+    }
+    live(cls, k) { return this.el.querySelector(`.b-${cls}[data-k="${k}"]`); }
+    pos(k) { const [x, y] = k.split(',').map(Number); return [(x - 1) * S, (this.info.rows - y) * S]; }
+    /** 잠깐 나타났다 사라지는 그림 */
+    spark(layer, x, y, body, frames, ms, more) {
+      if (still()) return;
+      const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+      g.setAttribute('transform', `translate(${x} ${y})`); g.innerHTML = `<g class="b-bit">${body}</g>`;
+      layer.appendChild(g);
+      const a = this.play(g.firstChild, frames, ms, Object.assign({ fill: 'both' }, more));
+      if (a) a.onfinish = () => g.remove(); else g.remove();
+    }
+    /** 물건이 반짝일 때 퍼지는 별 */
+    burst(x, y, n, far, ms, colors) {
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2 + 0.4, r = far * (0.7 + (i % 3) * 0.2), dx = Math.cos(a) * r, dy = Math.sin(a) * r;
+        this.spark(this.over, x, y, `<path d="M0 -7L2 -2L7 0L2 2L0 7L-2 2L-7 0L-2 -2Z" fill="${colors[i % colors.length]}"/>`,
+          [{ transform: 'translate(0px,0px) scale(.3)', opacity: 1 }, { transform: `translate(${dx}px,${dy}px) scale(1.2) rotate(90deg)`, opacity: 1, offset: 0.6 }, { transform: `translate(${dx * 1.15}px,${dy * 1.15 + 8}px) scale(.2) rotate(160deg)`, opacity: 0 }], ms);
+      }
+    }
+    /** 한 칸 걷기. 이야기마다 걸음걸이가 다르다 */
+    walk(b, f, ms) {
+      const t = ms * 0.8, kind = this.kind;
+      const x = (b.x - 0.5) * S, y = (this.info.rows - b.y + 0.5) * S, back = [-(f.x - b.x), f.y - b.y];
+      if (kind === 'mars') this.play(this.gait, ['translate(0px,0px)', 'translate(0px,-2.5px) rotate(-3deg)', 'translate(0px,2px) rotate(2deg)', 'translate(0px,-2px) rotate(-2deg)', 'translate(0px,0px)'], t);
+      else if (kind === 'sea') this.play(this.gait, ['rotate(0deg)', 'rotate(-7deg) scale(1.08,.94)', 'rotate(6deg) scale(1.05,.97)', 'rotate(0deg)'], t);
+      else {
+        const h = kind === 'museum' ? 6 : 15, lean = kind === 'museum' ? 9 : 4;
+        this.play(this.hop, ['translate(0px,0px) scale(1,1)', { transform: 'translate(0px,1px) scale(1.07,.92)', offset: 0.12 }, { transform: `translate(0px,${-h}px) scale(1.04,1.06)`, offset: 0.5 }, { transform: 'translate(0px,1px) scale(1.08,.91)', offset: 0.88 }, 'translate(0px,0px) scale(1,1)'], t);
+        this.play(this.shadow, [{ opacity: 0 }, { opacity: 0.28, offset: 0.5 }, { opacity: 0 }], t);
+        this.foot = !this.foot; const s = this.foot ? lean : -lean;
+        this.play(this.gait, ['rotate(0deg)', `rotate(${s}deg)`, 'rotate(0deg)'], t);
+      }
+      if (ms < 150) return; // 빠를 때는 먼지를 그리지 않는다
+      for (let i = 0; i < 3; i++) {
+        const side = (i - 1) * 11, px = x + back[0] * 16 + back[1] * side, py = y + back[1] * 16 + back[0] * side + (kind === 'sea' ? 0 : 6);
+        const body = kind === 'sea' ? `<circle r="${3 + i}" fill="#fff" fill-opacity=".45" stroke="#fff" stroke-width="1.5"/>` : `<circle r="${4 + (i % 2) * 2}" fill="${DUST[kind] || DUST.forest}"/>`;
+        const up = kind === 'sea' ? -30 - i * 6 : -7;
+        this.spark(this.under, px, py, body, [{ transform: 'translate(0px,0px) scale(.4)', opacity: 0.85 }, { transform: `translate(${back[0] * 12 + (i - 1) * 4}px,${back[1] * 8 + up}px) scale(1.4)`, opacity: 0 }], Math.min(700, ms * 1.4), { delay: i * 40 });
+      }
+    }
+    /** 바뀐 칸의 물건만 다시 그린다 */
+    drawItems(items, ms) {
+      const old = this.drawn; this.drawn = items;
+      new Set([...Object.keys(old), ...Object.keys(items)]).forEach((k) => {
+        const n = items[k] || 0, was = old[k] || 0;
+        if (n === was) return;
+        if (this.itemEls[k]) { this.itemEls[k].remove(); delete this.itemEls[k]; }
+        const [px, py] = this.pos(k);
+        if (n) {
+          const g = document.createElementNS('http://www.w3.org/2000/svg', 'g'), [x, y] = k.split(',').map(Number);
+          g.setAttribute('transform', this.at(x, y));
+          g.innerHTML = `<g class="b-live b-item" style="animation-delay:${-((x * 5 + y * 3) % 7) * 230}ms">${this.art.item}${n > 1 ? `<circle cx="50" cy="14" r="12" fill="#1D2B33"/><text x="50" y="20" class="b-count">${n}</text>` : ''}</g>`;
+          this.items.appendChild(g); this.itemEls[k] = g;
+        }
+        if (!ms) return;
+        const t = Math.max(260, Math.min(650, ms * 1.1));
+        if (n < was) { // 줍기: 튀어 올라 주인공에게 들어간다
+          this.spark(this.over, px, py, this.art.item, [{ transform: 'translate(0px,0px) scale(1)', opacity: 1 }, { transform: 'translate(0px,-34px) scale(1.25) rotate(-12deg)', opacity: 1, offset: 0.45 }, { transform: 'translate(0px,2px) scale(.15) rotate(20deg)', opacity: 0.2 }], t);
+          if (ms >= 80) this.burst(px + 32, py + 12, 6, 30, t, ['#FFD84A', '#FFFFFF', '#F2A03D']);
+          this.play(this.gait, ['scale(1)', 'scale(1)', 'scale(1.16)', 'scale(1)'], t);
+        } else { // 놓기: 떨어져 한 번 튄다
+          this.spark(this.over, px, py, this.art.item, [{ transform: 'translate(0px,0px) scale(.3)', opacity: 0.6 }, { transform: 'translate(0px,-36px) scale(1.1) rotate(-8deg)', opacity: 1, offset: 0.4, easing: 'ease-in' }, { transform: 'translate(0px,0px) scale(1.1,.88)', opacity: 1, offset: 0.7 }, { transform: 'translate(0px,0px) scale(1)', opacity: 0 }], t);
+          this.play(this.itemEls[k].firstChild, [{ transform: 'scale(1)', opacity: 0 }, { transform: 'scale(1.18,.8)', opacity: 0, offset: 0.65 }, { transform: 'translate(0px,-9px) scale(.96,1.06)', opacity: 1, offset: 0.82 }, { transform: 'translate(0px,0px) scale(1)', opacity: 1 }], t);
+          this.play(this.live('target', k), ['scale(1)', 'scale(1)', 'scale(1.12)', 'scale(1)'], t);
+          this.play(this.gait, ['scale(1)', 'scale(.9,1.08)', 'scale(1)'], t);
+        }
+      });
+    }
+    /** 실행하는 동안 물건과 등장인물이 살랑살랑 움직인다 */
+    running(on) { this.el.classList.toggle('running', !!on); }
+    /** 실행이 끝났을 때: win 성공, ok 이 세계만 성공, bump 벽에 부딪힘, lose 실패 */
+    end(kind) {
+      const f = this.last, x = (f.x - 0.5) * S, y = (this.info.rows - f.y + 0.5) * S;
+      if (kind === 'win' || kind === 'ok') {
+        const up = kind === 'win' ? 24 : 12;
+        this.play(this.hop, ['translate(0px,0px)', `translate(0px,${-up}px) scale(1.08)`, 'translate(0px,0px) scale(1.1,.9)', `translate(0px,${-up * 0.6}px)`, 'translate(0px,0px)'], 900);
+        if (kind !== 'win') return;
+        this.play(this.gait, ['rotate(0deg)', 'rotate(360deg)'], 700, { easing: 'ease-in-out' });
+        this.burst(x, y, 14, 62, 1100, ['#FFD84A', '#FF7A6B', '#5CC8E0', '#8FD16A', '#FFFFFF']);
+        this.play(this.live('goal', f.x + ',' + f.y), ['scale(1)', 'scale(1.15)', 'scale(1)', 'scale(1.08)', 'scale(1)'], 900);
+        this.el.querySelectorAll('.b-actor').forEach((a, i) => this.play(a, HOP, 520, { delay: 150 + i * 90, iterations: 2 }));
+      } else if (kind === 'bump') {
+        this.play(this.gait, ['translate(0px,0px)', { transform: 'translate(15px,0px) scale(.82,1.12)', offset: 0.25 }, { transform: 'translate(-9px,0px) rotate(-8deg)', offset: 0.5 }, { transform: 'translate(2px,0px) rotate(5deg)', offset: 0.75 }, 'translate(0px,0px)'], 520);
+        const [dx, dy] = [[1, 0], [0, -1], [-1, 0], [0, 1]][f.d];
+        this.burst(x + dx * 30, y + dy * 30, 6, 24, 520, ['#FFD84A', '#FFFFFF']);
+        this.play(this.live('actor', (f.x + dx) + ',' + (f.y - dy)), ['rotate(0deg)', 'rotate(0deg)', 'rotate(-9deg)', 'rotate(7deg)', 'rotate(0deg)'], 600);
+      } else this.play(this.hop, ['rotate(0deg)', 'rotate(-9deg)', 'rotate(9deg)', 'rotate(-6deg)', 'rotate(4deg)', 'rotate(0deg)'], 600);
+    }
+
     /** 실행 기록의 한 장면 보여 주기 */
     show(f, ms) {
-      const w = this.info;
-      if (this.lastItems !== f.items) {
-        this.lastItems = f.items;
-        this.items.innerHTML = Object.keys(f.items).map((k) => {
-          const [x, y] = k.split(',').map(Number), n = f.items[k];
-          return `<g transform="${this.at(x, y)}">${this.art.item}${n > 1 ? `<circle cx="50" cy="14" r="12" fill="#1D2B33"/><text x="50" y="20" class="b-count">${n}</text>` : ''}</g>`;
-        }).join('');
-      }
+      const w = this.info, b = this.last; this.last = f;
+      this.drawItems(f.items, ms);
       const want = -90 * f.d;
       if (this.angle === null) this.angle = want;
       else { const diff = ((want - this.angle) % 360 + 540) % 360 - 180; this.angle += diff === -180 ? 180 : diff; }
@@ -83,11 +178,22 @@
       this.hero.style.transitionDuration = this.turn.style.transitionDuration = t;
       this.hero.style.transform = `translate(${(f.x - 1) * S}px, ${(w.rows - f.y) * S}px)`;
       this.turn.style.transform = `rotate(${this.angle}deg)`;
+      if (b && ms >= 60) {
+        if (f.x !== b.x || f.y !== b.y) {
+          this.walk(b, f, ms);
+          const wait = { delay: ms * 0.5 }, long = Math.max(300, ms * 0.8);
+          this.play(this.live('val', f.x + ',' + f.y), ['scale(1)', 'scale(1.22)', 'scale(1)'], long, wait);
+          this.play(this.live('goal', f.x + ',' + f.y), ['scale(1)', 'scale(1.12)', 'scale(1)'], long, wait);
+          [[1, 0], [-1, 0], [0, 1], [0, -1]].forEach(([dx, dy]) => this.play(this.live('actor', (f.x + dx) + ',' + (f.y + dy)), HOP, long, wait)); // 곁을 지나면 등장인물이 반응한다
+        } else if (f.d !== b.d) this.play(this.gait, ['scale(1)', 'scale(.88)', 'scale(1.06)', 'scale(1)'], ms * 0.8);
+        if (f.say && f.acted) this.play(this.gait, ['scale(1)', 'scale(1.14)', 'scale(.97)', 'scale(1)'], Math.max(220, ms * 0.8));
+      }
       if (!f.say) { this.sayEl.innerHTML = ''; return; }
       const text = f.say.length > 14 ? f.say.slice(0, 13) + '…' : f.say;
       const W = w.cols * S, bw = Math.min(W, text.length * 20 + 28), hx = (f.x - 0.5) * S, hy = (w.rows - f.y) * S;
       const bx = Math.min(Math.max(0, hx - bw / 2), W - bw), by = hy >= 40 ? hy - 38 : hy + S + 2;
-      this.sayEl.innerHTML = `<rect x="${bx}" y="${by}" width="${bw}" height="36" rx="8" fill="#1D2B33"/><text x="${bx + bw / 2}" y="${by + 25}" class="b-saytext">${esc(text)}</text>`;
+      this.sayEl.innerHTML = `<g style="transform-origin:${hx}px ${hy >= 40 ? by + 36 : by}px"><rect x="${bx}" y="${by}" width="${bw}" height="36" rx="8" fill="#1D2B33"/><text x="${bx + bw / 2}" y="${by + 25}" class="b-saytext">${esc(text)}</text></g>`;
+      if (ms >= 60) this.play(this.sayEl.firstChild, ['scale(.3)', 'scale(1.1)', 'scale(1)'], Math.min(320, ms * 0.7));
     }
   }
   window.Board = Board; window.esc = esc;

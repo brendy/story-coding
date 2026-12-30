@@ -27,6 +27,7 @@
       }
       db.me = name; save(); return name;
     },
+    get face() { return user(db.me).face; }, set face(v) { user(db.me).face = v; save(); },
     score: (pid) => user(db.me).scores[pid] || null,
     hints: (pid) => user(db.me).hints[pid] || 0,
     useHint(pid) { const u = user(db.me); u.hints[pid] = (u.hints[pid] || 0) + 1; save(); },

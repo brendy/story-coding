@@ -10,7 +10,7 @@
   const pid = (s, n) => s.id + '/' + n;
   let speed = 2, leave = null;
   const wordsOf = (s, p) => Object.assign({}, s.words, p.words);
-  const face = (id) => `<svg class="face" viewBox="0 0 64 64" aria-hidden="true">${FACES[id]}</svg>`;
+  const face = Scene.face;
   /** 대사 목록. 말하는 사람이 ''이면 해설 */
   const script = (s, list) => list.map(([who, text]) => who ? `<div class="say">${face(who)}<p><b>${esc(s.cast[who])}</b>${esc(text)}</p></div>` : `<p class="nar">${esc(text)}</p>`).join('');
 
@@ -19,19 +19,23 @@
     document.title = '코드 픽션';
     const total = STORIES.reduce((a, s) => a + s.problems.length, 0);
     const done = STORIES.reduce((a, s) => a + s.problems.filter((p, i) => Store.score(pid(s, i + 1))).length, 0);
+    const names = Object.assign({}, ...STORIES.map((s) => s.cast));
+    let go = null; // 아직 안 푼 첫 문제
+    STORIES.forEach((s) => s.problems.forEach((p, i) => { if (!go && !Store.score(pid(s, i + 1))) go = [s, i + 1]; }));
     main.className = 'home';
-    main.innerHTML = `<section class="lead"><h1>코드로 이야기를 끝까지 이끌어 주세요</h1>
-      <p>주인공은 여러분이 쓴 코드대로만 움직여요. 블록, 파이썬, 자바스크립트, Swift 가운데 하나를 골라 문제를 풀어 보세요.</p>
-      <p class="progress"><strong>${done}</strong> / ${total} 문제 해결</p></section>
-      <div class="books">${STORIES.map((s, i) => `<section class="book t-${s.id}" aria-labelledby="b-${s.id}">
-        <div class="cover" data-i="${i}"></div>
-        <div class="book-body"><p class="genre">${esc(s.genre)} · ${esc(s.concept)}</p><h2 id="b-${s.id}">${esc(s.title)}</h2><p>${esc(s.intro)}</p><div class="cast" role="img" aria-label="등장인물">${Object.keys(s.cast).filter((c) => !['wolfgran', 'momturtle', 'ttoreu'].includes(c)).map(face).join('')}</div>
-        <ol class="chapters">${s.problems.map((p, n) => { const r = Store.score(pid(s, n + 1)); return `<li><a href="#/p/${s.id}/${n + 1}"><span class="no">${n + 1}</span><span>${esc(p.title)}</span><span class="pt">${r ? r.score + '점' : ''}</span></a></li>`; }).join('')}</ol></div>
-      </section>`).join('')}</div>`;
-    main.querySelectorAll('.cover').forEach((el) => {
-      const s = STORIES[el.dataset.i], p = s.problems[s.problems.length - 1];
-      new Board(el, s.id, p.art).load(new World(p.worlds[0], wordsOf(s, p)), s.title + ' 장면');
-    });
+    main.innerHTML = `<section class="lead">${Scene.night()}<div class="lead-in"><div class="pitch"><h1>코드 한 줄이면<br>이야기가 움직여요</h1>
+      <p>주인공은 여러분이 쓴 코드대로만 움직여요. 블록, 파이썬, 자바스크립트, Swift 가운데 하나를 골라 이야기를 끝까지 이끌어 주세요.</p>
+      <p class="act">${go ? `<a class="btn go" href="#/p/${pid(go[0], go[1])}">${done ? '이어서 하기' : '첫 이야기 시작하기'}</a>` : ''}<span class="progress"><strong>${done}</strong> / ${total} 문제 해결</span></p>
+      </div>${Scene.stage()}</div></section>
+      <div class="books">${STORIES.map((s, i) => { const n = s.problems.filter((p, k) => Store.score(pid(s, k + 1))).length; return `<section class="book t-${s.id}" aria-labelledby="b-${s.id}">
+        <div class="cover">${Scene.scene(s.id)}<div class="mini" data-i="${i}"></div>${Scene.PAIR[s.id] ? face(Scene.PAIR[s.id][0], 'peek l') + face(Scene.PAIR[s.id][1], 'peek r') : ''}</div>
+        <div class="book-body"><p class="genre"><span>${esc(s.genre)}</span> ${esc(s.concept)}</p><h2 id="b-${s.id}">${esc(s.title)}</h2><p>${esc(s.intro)}</p>
+        <div class="cast">${Object.keys(s.cast).filter((c) => !Scene.SECRET.includes(c)).map((c) => `<span>${face(c)}${esc(s.cast[c])}</span>`).join('')}</div>
+        <ol class="chapters">${s.problems.map((p, k) => { const r = Store.score(pid(s, k + 1)); return `<li><a href="#/p/${s.id}/${k + 1}"${r ? ' class="done"' : ''}><span class="no">${r ? '✓' : k + 1}</span><span>${esc(p.title)}</span><span class="pt">${r ? r.score + '점' : ''}</span></a></li>`; }).join('')}</ol>
+        ${n === s.problems.length ? '<p class="end">이야기 완성!</p>' : ''}</div>
+      </section>`; }).join('')}</div>`;
+    const a = Scene.stageOn($('.stage'), names), b = Scene.walkers([...main.querySelectorAll('.mini')].map((el) => ({ el, story: STORIES[el.dataset.i] })));
+    leave = () => { a(); b(); };
   }
 
   /* ---------- 문제 풀기 ---------- */
@@ -40,15 +44,17 @@
     document.title = p.title + ' · 코드 픽션';
     if (['Sk', 'Blocks', 'CodeMirror', 'acorn'].some((k) => !window[k])) { // 외부 도구를 못 불러온 경우
       main.className = 'notice';
-      main.innerHTML = '<h1>편집기를 불러오지 못했어요</h1><p class="empty">인터넷 연결을 확인하고 새로고침해 주세요. 학교 망이라면 cdn.jsdelivr.net과 cdnjs.cloudflare.com 접속이 막혀 있을 수 있으니 선생님께 알려 주세요.</p>';
+      main.innerHTML = face('robot', 'big-face') + '<h1>편집기를 불러오지 못했어요</h1><p class="empty">인터넷 연결을 확인하고 새로고침해 주세요. 학교 망이라면 cdn.jsdelivr.net과 cdnjs.cloudflare.com 접속이 막혀 있을 수 있으니 선생님께 알려 주세요.</p>';
       return;
     }
     main.className = 'play t-' + story.id;
     main.innerHTML = `
-      <nav class="steps" aria-label="${esc(story.title)} 문제 목록"><strong>${esc(story.title)}</strong>${story.problems.map((q, i) => `<a href="#/p/${story.id}/${i + 1}" title="${esc(q.title)}"${i + 1 === n ? ' aria-current="page"' : ''} class="${Store.score(pid(story, i + 1)) ? 'done' : ''}">${i + 1}</a>`).join('')}</nav>
+      <header class="banner"><div class="tiles">${Scene.scene(story.id) + Scene.scene(story.id)}</div><div class="banner-in"><p class="where"><a href="#/">이야기</a> ${esc(story.title)}</p><h1>${n}. ${esc(p.title)}</h1>
+      <nav class="steps" aria-label="${esc(story.title)} 문제 목록">${story.problems.map((q, i) => `<a href="#/p/${story.id}/${i + 1}" title="${esc(q.title)}"${i + 1 === n ? ' aria-current="page"' : ''} class="${Store.score(pid(story, i + 1)) ? 'done' : ''}">${i + 1 === n ? face(Scene.HEROES[story.id] || 'sori') : ''}<span>${i + 1}</span></a>`).join('')}</nav></div>
+      <div class="banner-cast">${(Scene.PAIR[story.id] || []).map((c) => face(c)).join('')}</div></header>
       <div class="cols"><section class="left">
-        <h1>${n}. ${esc(p.title)}</h1><details class="scene" open><summary>이야기</summary><p class="nar">${esc(p.story)}</p>${script(story, p.talk)}</details>
-        <p class="task"><b>할 일</b> ${esc(p.task)}</p>
+        <details class="scene" open><summary>이야기</summary><p class="nar">${esc(p.story)}</p>${script(story, p.talk)}</details>
+        <p class="task"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 22V3" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/><path class="flag" d="M6 4C10 1 14 7 20 4V13C14 16 10 10 6 13Z" fill="currentColor"/></svg><span><b>할 일</b> ${esc(p.task)}</span></p>
         <div class="boardbar"><div class="worlds" role="group" aria-label="세계 고르기"></div><span class="bag" aria-live="polite"></span></div>
         <div class="board"></div>
         <ul class="goals"></ul><div class="result" aria-live="polite"></div>
@@ -62,14 +68,14 @@
         <details class="pyview" hidden><summary>파이썬 코드로 보기</summary><pre></pre></details>
         <details class="card cmds" open><summary>쓸 수 있는 명령</summary><p class="small">누르면 코드에 들어가고 다음 줄로 넘어가요. ‘~나요?’로 끝나는 명령은 커서 자리에 들어가요.</p><ul></ul></details>
         <details class="card lesson" open><summary>배울 내용: ${LESSONS[p.lesson].title}</summary><p>${LESSONS[p.lesson].text}</p><div class="ex"></div></details>
-        <div class="card hints"><h2>힌트</h2><ol></ol><button class="quiet hint"></button></div>
+        <div class="card hints">${face(Scene.GUIDE[story.id] || 'granny')}<div><h2>막힐 때는 물어보세요</h2><ol></ol><button class="quiet hint"></button></div></div>
       </section></div>`;
 
     const board = new Board($('.board'), story.id, p.art);
     Sound.music(p.music || null);
     let lang = Store.lang, cm = null, wi = 0, res = null, fi = 0, timer = null, mark = null, base = null;
 
-    const stop = () => { clearTimeout(timer); timer = null; $('.run').textContent = '▶ 실행'; };
+    const stop = () => { board.running(false); clearTimeout(timer); timer = null; $('.run').textContent = '▶ 실행'; };
     const unmark = () => { if (cm && mark !== null) cm.removeLineClass(mark, 'background', 'cm-now'); mark = null; if (Blocks.ws) Blocks.ws.highlightBlock(null); };
     const highlight = (loc, bad) => {
       unmark();
@@ -119,7 +125,7 @@
       if (fi >= fr.length - 1) { finish(); return; }
       const ms = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : SPEEDS[speed];
       fi++; show(ms);
-      if (auto) { $('.run').textContent = '■ 멈춤'; timer = setTimeout(() => next(true), SPEEDS[speed]); }
+      if (auto) { board.running(true); $('.run').textContent = '■ 멈춤'; timer = setTimeout(() => next(true), SPEEDS[speed]); }
     }
     function finish() {
       stop();
@@ -127,22 +133,24 @@
       goals(r.checks, true); unmark();
       Sound.fx(res.solved ? 'win' : r.error ? 'bump' : r.ok ? 'take' : 'lose');
       if (r.error) highlight(r.error.loc, true);
+      board.end(res.solved ? 'win' : r.error ? (r.world.bumped ? 'bump' : 'lose') : r.ok ? 'ok' : 'lose');
       const printed = out.length ? `<pre class="out" aria-label="출력">${esc(out.slice(0, 50).join('\n'))}</pre>` : '';
       if (res.solved) {
         const last = n === story.problems.length, si = STORIES.indexOf(story), nx = !last ? `#/p/${story.id}/${n + 1}` : STORIES[si + 1] ? `#/p/${STORIES[si + 1].id}/1` : '#/';
-        $('.result').innerHTML = `<section class="after"><h2>${last ? '마지막 장면' : '다음 장면'}</h2>${script(story, p.after)}${last ? '<p class="end">끝</p>' : ''}</section><div class="msg win"><p class="big"><b>${res.score}</b>점 ${res.best && !res.first ? '<span>최고 기록!</span>' : ''}</p>
+        $('.result').innerHTML = `<section class="after"><h2>${last ? '마지막 장면' : '다음 장면'}</h2>${script(story, p.after)}${last ? '<p class="end">끝</p>' : ''}</section><div class="msg win">${face(Scene.HEROES[story.id] || 'sori', 'cheer')}<p class="big"><b>${res.score}</b>점 ${res.best && !res.first ? '<span>최고 기록!</span>' : ''}</p>
           <dl><dt>목표 달성</dt><dd>${res.parts.goal} / 70</dd><dt>간결한 코드 (${res.lines}줄, 기준 ${p.par}줄)</dt><dd>${res.parts.short} / 20</dd><dt>힌트 아끼기</dt><dd>${res.parts.hint} / 10</dd></dl>
           ${Store.me === Store.GUEST ? '<p>이 기기를 여러 명이 쓴다면 별명을 정해 기록을 나눠 보세요. <button class="link name2">별명 정하기</button></p>' : ''}
           <p class="act"><a class="btn" href="${nx}">${!last ? '다음 문제' : STORIES[si + 1] ? '다음 이야기' : '처음으로'}</a></p></div>${printed}`;
         if ($('.name2')) $('.name2').onclick = askName;
-        main.querySelectorAll('.steps a')[n - 1].classList.add('done');
+        main.querySelectorAll('.steps a')[n - 1].classList.add('done'); Scene.trail($('#trail'));
       } else {
         const okN = res.runs.filter((x) => x.ok).length, many = p.worlds.length > 1;
         const why = r.error ? esc(r.error.message) + (r.error.loc != null && lang !== 'blocks' ? ` <span class="ln">${r.error.loc}번째 줄</span>` : '')
           : r.ok ? '이 세계에서는 성공했어요. 다른 세계도 확인해 보세요.' : '코드는 끝까지 실행했지만 아직 이루지 못한 목표가 있어요. 위의 목표를 확인해 보세요.';
-        $('.result').innerHTML = `<div class="msg lose"><p><b>${many ? `세계 ${wi + 1}: ` : ''}${why}</b></p>${many ? `<p>${p.worlds.length}개 가운데 ${okN}개 세계에서 성공했어요.</p>` : ''}</div>${printed}`;
+        $('.result').innerHTML = `<div class="msg lose">${face(Scene.GUIDE[story.id] || 'granny')}<div><p><b>${many ? `세계 ${wi + 1}: ` : ''}${why}</b></p>${many ? `<p>${p.worlds.length}개 가운데 ${okN}개 세계에서 성공했어요.</p>` : ''}</div></div>${printed}`;
       }
-      $('.result').scrollIntoView({ block: 'nearest' });
+      const now = res; // 마지막 움직임을 보여 준 다음 결과로 내려간다
+      setTimeout(() => { if (res === now && $('.result')) $('.result').scrollIntoView({ block: 'nearest' }); }, 900);
     }
 
     $('.run').onclick = () => { if (timer) { stop(); return; } if (res && fi && fi < res.runs[wi].world.frames.length - 1) { next(true); return; } unmark(); if (compute()) next(true); };
@@ -255,7 +263,7 @@
   const snd = $('#sound-dlg'), S = Store.sound;
   const showSound = () => {
     const off = !S.fxOn && !S.musicOn;
-    $('#sound-btn').textContent = off ? '소리 꺼짐' : '소리';
+    $('#sound-btn .lbl').textContent = off ? '소리 꺼짐' : '소리'; $('#sound-btn').classList.toggle('off', off);
     ['fx', 'music'].forEach((k) => { $(`#${k}-on`).checked = S[k + 'On']; $(`#${k}-vol`).value = S[k + 'Vol']; $(`#${k}-vol`).disabled = !S[k + 'On']; $(`#${k}-num`).textContent = S[k + 'Vol'] + '%'; });
   };
   ['fx', 'music'].forEach((k) => {
@@ -263,23 +271,32 @@
     $(`#${k}-vol`).oninput = (e) => { S[k + 'Vol'] = +e.target.value; showSound(); Sound.apply(); };
     $(`#${k}-vol`).onchange = () => { Store.saveSound(); if (k === 'fx') Sound.fx('take'); };
   });
+  setInterval(() => { const on = Sound.playing && S.musicOn; $('#sound-btn').classList.toggle('on', on); snd.classList.toggle('on', on); }, 500); // 음악이 나오면 막대가 춤춘다
+  $('.band').innerHTML = ['cat', 'robot', 'octo'].map((c) => face(c)).join('');
   $('#sound-btn').onclick = () => snd.showModal();
   $('#sound-close').onclick = () => snd.close();
   snd.onclick = (e) => { if (e.target === snd) snd.close(); };
 
   /* ---------- 별명 ---------- */
   const dlg = $('#name-dlg');
-  function askName() { $('#name-in').value = Store.me === Store.GUEST ? '' : Store.me; dlg.showModal(); }
-  function showName() { $('#name-btn').textContent = Store.me === Store.GUEST ? '별명 정하기' : Store.me; }
+  function askName() {
+    $('#name-in').value = Store.me === Store.GUEST ? '' : Store.me;
+    const now = Scene.avatar();
+    $('#faces').innerHTML = Scene.PICK.map((c) => `<label title="${esc(names[c])}"><input type="radio" name="face" value="${c}" aria-label="${esc(names[c])}"${c === now ? ' checked' : ''}>${face(c)}</label>`).join('');
+    dlg.showModal();
+  }
+  const names = Object.assign({}, ...STORIES.map((s) => s.cast));
+  function showName() { $('#name-btn').innerHTML = face(Scene.avatar()) + `<span class="lbl">${Store.me === Store.GUEST ? '별명 정하기' : esc(Store.me)}</span>`; Scene.trail($('#trail')); }
   $('#name-btn').onclick = askName;
   $('#wipe').onclick = () => {
     if (!confirm('이 기기에 저장된 모든 별명의 점수와 힌트 기록을 지울까요? 되돌릴 수 없어요.')) return;
-    Store.clearScores(); dlg.close(); route();
+    Store.clearScores(); dlg.close(); showName(); route();
   };
   $('#name-cancel').onclick = () => dlg.close();
   $('#name-form').onsubmit = (e) => {
     e.preventDefault();
     if (!Store.rename($('#name-in').value)) { $('#name-err').textContent = '글자나 숫자를 한 글자 이상 써 주세요.'; return; }
+    const pick = $('#faces input:checked'); if (pick) Store.face = pick.value;
     $('#name-err').textContent = ''; dlg.close(); showName(); route();
   };
 

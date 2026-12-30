@@ -90,7 +90,7 @@
     get here() { return key(this.hero.x, this.hero.y); }
 
     move() {
-      if (!this.clear(0)) this.fail('앞이 막혀 있어서 더 갈 수 없어요. (' + this.words.wall + ' 또는 지도 끝)');
+      if (!this.clear(0)) this.bumped = true, this.fail('앞이 막혀 있어서 더 갈 수 없어요. (' + this.words.wall + ' 또는 지도 끝)');
       const [dx, dy] = DIRS[this.hero.d];
       this.hero.x += dx; this.hero.y += dy;
       this.act();
