@@ -58,6 +58,10 @@ button { cursor: pointer; }
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } }
 @keyframes pop { from { opacity: 0; transform: scale(.7); } 70% { transform: scale(1.04); } }
 
+.sitefoot { text-align: center; font-size: 14px; color: var(--soft); padding: 8px 16px 28px; }
+.sitefoot a { color: inherit; font-weight: 700; }
+.sitefoot a:hover { color: var(--accent); }
+.nb { white-space: nowrap; }
 main { max-width: 1440px; margin: 0 auto; padding: 28px; }
 .btn { display: inline-block; background: var(--accent); color: #fff; border: 0; border-radius: 6px; padding: 9px 20px; font-weight: 700; text-decoration: none; }
 .quiet { background: var(--paper); border: 1px solid var(--line); border-radius: 6px; padding: 7px 14px; }
