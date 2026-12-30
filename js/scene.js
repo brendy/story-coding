@@ -37,12 +37,65 @@
   const PERCH = [['forest', 'move()', ['sori', 'wolf']], ['museum', 'if', ['cat', 'hangyeol']], ['mars', 'while', ['dodam', 'ppippo']], ['sea', 'def', ['chorong', 'sub']]];
   const actor = (id) => `<button class="actor a-${id}" data-who="${id}">${face(id)}</button>`;
   const stage = () => `<div class="stage">${PERCH.map(([id, code, who], i) => `<div class="perch p${i} t-${id}"><div class="crew">${who.map(actor).join('')}</div><div class="cmd" aria-hidden="true">${code}</div></div>`).join('')}</div>`;
+  /* ---------- 시각에 따라 바뀌는 하늘 ---------- */
+  // [시각, 하늘 위, 하늘 아래, 먼 언덕, 가까운 언덕, 별, 구름]. 글자가 늘 잘 읽히도록 밝고 어두움은 해 뜰 때와 질 때 짧게 바뀐다
+  const SKY = [
+    [0, '#0C2832', '#17424E', '#1B4F5B', '#0E313B', 1, 0], [4.8, '#0C2832', '#17424E', '#1B4F5B', '#0E313B', 1, 0],
+    [5.7, '#26315C', '#74486F', '#3A3B60', '#262B4A', 0.5, 0], [6.3, '#45477C', '#A05268', '#53456A', '#383454', 0.15, 0],
+    [6.45, '#C9BCDC', '#FFD0A6', '#D9BFA0', '#B9AE8C', 0, 0.35], [8.5, '#9FD6F2', '#DFF3FA', '#A9DBA4', '#80C396', 0, 1],
+    [16, '#9FD6F2', '#DFF3FA', '#A9DBA4', '#80C396', 0, 1], [17.5, '#B4D6E6', '#FFE2AE', '#CDD193', '#AAB97C', 0, 0.8],
+    [18.1, '#EFC0A4', '#FFC88C', '#DDB184', '#BE9A74', 0, 0.35], [18.25, '#54406E', '#AC4D50', '#5C3757', '#3F2946', 0.15, 0],
+    [19.2, '#1D2B52', '#583E67', '#2D355B', '#1A2742', 0.6, 0], [20.2, '#0C2832', '#17424E', '#1B4F5B', '#0E313B', 1, 0], [24, '#0C2832', '#17424E', '#1B4F5B', '#0E313B', 1, 0],
+  ];
+  const rgb = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  const lum = (c) => c.map((v) => { v /= 255; return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4; }).reduce((s, v, i) => s + v * [0.2126, 0.7152, 0.0722][i], 0);
   const night = () => {
-    let s = '';
     const rnd = (n) => { const v = Math.sin(n * 91.7) * 43758.5; return v - Math.floor(v); };
-    for (let i = 1; i < 60; i++) s += `<circle class="star" style="--d:${-(i * 37 % 50) / 10}s" cx="${Math.round(rnd(i) * 1440)}" cy="${Math.round(rnd(i + 200) * 330)}" r="${1 + (i % 3) * 0.7}"/>`;
-    return `<svg class="night" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true">${s}<circle cx="1296" cy="92" r="46" fill="#F8E3B0"/><circle cx="1280" cy="80" r="9" fill="#EBCF92"/><circle cx="1308" cy="106" r="6" fill="#EBCF92"/><path d="M0 420Q240 330 520 400T1010 380T1440 350V520H0Z" fill="#143F4A"/><path d="M0 470Q300 410 640 456T1440 430V520H0Z" fill="#0E313B"/></svg>`;
+    let s = '';
+    for (let i = 1; i < 60; i++) for (const k of [0, 1440]) s += `<circle class="star" style="--d:${-(i * 37 % 50) / 10}s" cx="${Math.round(rnd(i) * 1440) - k}" cy="${Math.round(rnd(i + 200) * 330)}" r="${1 + (i % 3) * 0.7}"/>`;
+    const cloud = (y, k, t, d) => `<g class="cloud" style="--t:${t}s;--d:${d}s"><path transform="translate(0 ${y}) scale(${k})" d="M20 60A22 22 0 0 1 26 18A32 32 0 0 1 86 12A26 26 0 0 1 128 26A18 18 0 0 1 132 60Z"/></g>`;
+    let rays = ''; for (let i = 0; i < 12; i++) rays += `<path d="M50 3V13" transform="rotate(${i * 30} 50 50)"/>`;
+    return `<div class="sky"><svg class="night" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMin slice" aria-hidden="true"><g class="stars">${s}</g><g class="clouds">${cloud(60, 1.3, 120, -20)}${cloud(150, 0.9, 170, -110)}${cloud(24, 0.8, 145, -88)}</g></svg>
+      <button class="orb sun" aria-label="해. 누르면 하루가 빠르게 지나가요" title="누르면 하루가 빠르게 지나가요"><svg viewBox="0 0 100 100" aria-hidden="true"><g class="rays" stroke="#FFB52E" stroke-width="6" stroke-linecap="round">${rays}</g><circle cx="50" cy="50" r="31" fill="#FFCF4A"/><circle cx="40" cy="47" r="3.6" fill="#5A3A00"/><circle cx="60" cy="47" r="3.6" fill="#5A3A00"/><path d="M40 57Q50 66 60 57" stroke="#5A3A00" stroke-width="3.4" fill="none" stroke-linecap="round"/><circle cx="32" cy="55" r="4" fill="#FF9F43"/><circle cx="68" cy="55" r="4" fill="#FF9F43"/></svg></button>
+      <button class="orb moon" aria-label="달. 누르면 하루가 빠르게 지나가요" title="누르면 하루가 빠르게 지나가요"><svg viewBox="0 0 100 100" aria-hidden="true"><circle cx="50" cy="50" r="38" fill="#F8E3B0"/><circle cx="34" cy="30" r="7" fill="#EBCF92"/><circle cx="68" cy="70" r="6" fill="#EBCF92"/><circle cx="72" cy="36" r="4" fill="#EBCF92"/><path d="M33 50Q39 55 45 50M55 50Q61 55 67 50" stroke="#8A6B2E" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M45 61Q50 65 55 61" stroke="#8A6B2E" stroke-width="3" fill="none" stroke-linecap="round"/></svg></button>
+      <svg class="night hills" viewBox="0 0 1440 520" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><path class="h1" d="M0 420Q240 330 520 400T1010 380T1440 350V520H0Z"/><path class="h2" d="M0 470Q300 410 640 456T1440 430V520H0Z"/></svg></div>`;
   };
+  /** 시각(0~24)에 맞춰 하늘을 칠한다 */
+  function paint(lead, hour) {
+    const h = ((hour % 24) + 24) % 24, j = SKY.findIndex((k) => k[0] > h), a = SKY[j - 1], b = SKY[j], t = (h - a[0]) / (b[0] - a[0]);
+    const col = (i) => { const x = rgb(a[i]), y = rgb(b[i]); return x.map((v, k) => Math.round(v + (y[k] - v) * t)); }, num = (i) => a[i] + (b[i] - a[i]) * t;
+    const c = [1, 2, 3, 4].map(col), css = (v) => `rgb(${v})`, st = lead.querySelector('.stage'), $ = (s) => lead.querySelector(s);
+    lead.style.background = `linear-gradient(${css(c[0])}, ${css(c[1])} 85%)`;
+    $('.h1').style.fill = css(c[2]); $('.h2').style.fill = css(c[3]);
+    $('.stars').style.opacity = num(5); $('.stars').setAttribute('transform', `translate(${(h / 24 * 1440).toFixed(1)} 0)`); $('.clouds').style.opacity = num(6);
+    // 흰 글자와 짙은 글자 가운데 가장 읽기 어려운 곳에서도 더 또렷한 쪽을 고른다
+    const L = c.map(lum), white = 1.05 / (Math.max(...L) + 0.05), ink = (Math.min(...L) + 0.05) / (lum([23, 38, 45]) + 0.05);
+    lead.classList.toggle('light', ink > white);
+    // 해와 달은 캐릭터 무대 위로 떠서 언덕 뒤로 진다
+    const r = lead.getBoundingClientRect(), s = st.getBoundingClientRect(), low = r.height * 0.84, size = $('.sun').offsetWidth;
+    const put = (el, p) => {
+      const up = p > 0 && p < 1; el.style.visibility = up ? '' : 'hidden'; if (!up) return;
+      const top = s.top - r.top + size * 0.15, x = s.left - r.left + s.width * (0.02 + p * 0.72), y = low - Math.sin(Math.PI * p) ** 0.55 * (low - top);
+      el.style.transform = `translate(${(x - size / 2).toFixed(1)}px, ${(y - size / 2).toFixed(1)}px)`;
+    };
+    put($('.sun'), (h - 5.9) / 12.6); put($('.moon'), ((h - 18.2 + 24) % 24) / 12);
+  }
+  /** 기기의 시계를 따라간다. 해나 달을 누르면 하루가 한 바퀴 돈다 */
+  function skyOn(lead) {
+    const now = () => { const d = new Date(); return d.getHours() + d.getMinutes() / 60; };
+    let spin = 0, extra = 0;
+    const draw = () => { if (!spin) paint(lead, now() + extra); };
+    const day = () => {
+      Sound.fx('hint'); if (spin) return;
+      if (calm.matches) { extra = (extra + 6) % 24; draw(); return; } // 움직임을 줄인 기기에서는 여섯 시간씩 건너뛴다
+      const from = now(), t0 = performance.now();
+      const go = (ts) => { const p = Math.min(1, Math.max(0, (ts - t0) / 14000)); paint(lead, from + 24 * p); if (p < 1) spin = requestAnimationFrame(go); else { spin = 0; draw(); } };
+      spin = requestAnimationFrame(go);
+    };
+    lead.querySelectorAll('.orb').forEach((o) => { o.onclick = day; });
+    draw(); const t = setInterval(draw, 30000), ro = new ResizeObserver(draw); ro.observe(lead);
+    return () => { clearInterval(t); cancelAnimationFrame(spin); ro.disconnect(); };
+  }
   /** 무대의 캐릭터를 누르면 뛰면서 말하고, 가만히 두면 번갈아 말을 건다 */
   function stageOn(root, names) {
     const all = [...root.querySelectorAll('.actor')]; let turn = 0, off = null, count = {};
@@ -117,5 +170,5 @@
     me.style.left = at + '%'; el.title = `${all}문제 가운데 ${done}문제 해결`; el.setAttribute('aria-label', el.title);
   }
 
-  window.Scene = { face, scene, stage, night, stageOn, walkers, trail, avatar, SECRET, PICK, GUIDE, HEROES, PAIR };
+  window.Scene = { face, scene, stage, night, stageOn, skyOn, paint, walkers, trail, avatar, SECRET, PICK, GUIDE, HEROES, PAIR };
 })();

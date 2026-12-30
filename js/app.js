@@ -34,8 +34,8 @@
         <ol class="chapters">${s.problems.map((p, k) => { const r = Store.score(pid(s, k + 1)); return `<li><a href="#/p/${s.id}/${k + 1}"${r ? ' class="done"' : ''}><span class="no">${r ? '✓' : k + 1}</span><span>${esc(p.title)}</span><span class="pt">${r ? r.score + '점' : ''}</span></a></li>`; }).join('')}</ol>
         ${n === s.problems.length ? '<p class="end">이야기 완성!</p>' : ''}</div>
       </section>`; }).join('')}</div>`;
-    const a = Scene.stageOn($('.stage'), names), b = Scene.walkers([...main.querySelectorAll('.mini')].map((el) => ({ el, story: STORIES[el.dataset.i] })));
-    leave = () => { a(); b(); };
+    const a = Scene.stageOn($('.stage'), names), c = Scene.skyOn($('.lead')), b = Scene.walkers([...main.querySelectorAll('.mini')].map((el) => ({ el, story: STORIES[el.dataset.i] })));
+    leave = () => { a(); b(); c(); };
   }
 
   /* ---------- 문제 풀기 ---------- */
@@ -66,7 +66,7 @@
         <div class="editbar" role="toolbar" aria-label="편집"></div>
         <div class="editor"></div>
         <details class="pyview" hidden><summary>파이썬 코드로 보기</summary><pre></pre></details>
-        <details class="card cmds" open><summary>쓸 수 있는 명령</summary><p class="small">누르면 코드에 들어가고 다음 줄로 넘어가요. ‘~나요?’로 끝나는 명령은 커서 자리에 들어가요.</p><ul></ul></details>
+        <details class="card cmds" open><summary>쓸 수 있는 명령</summary><p class="small">누르면 코드에 들어가요. ‘조건’이나 ‘수’처럼 비워 둔 자리는 이어서 누른 질문이나 변수로 채워져요.</p><div class="cmdlist"></div></details>
         <details class="card lesson" open><summary>배울 내용: ${LESSONS[p.lesson].title}</summary><p>${LESSONS[p.lesson].text}</p><div class="ex"></div></details>
         <div class="card hints">${face(Scene.GUIDE[story.id] || 'granny')}<div><h2>막힐 때는 물어보세요</h2><ol></ol><button class="quiet hint"></button></div></div>
       </section></div>`;
@@ -204,12 +204,125 @@
     };
     const KEYS = {
       "')'": typed(')'), "';'": typed(';'),
-      Enter: () => { const a = auto, c = cm.getCursor(); auto = null; return a && a.at.line === c.line && a.at.ch === c.ch && cm.isClean(a.gen) ? undefined : CodeMirror.Pass; },
+      Enter: () => {
+        const h = cm.getCursor(), t = cm.getLine(h.line); // 함수 이름을 짓고 Enter를 누르면 줄을 자르지 않고 함수 안으로 들어간다
+        if (!cm.somethingSelected() && HEAD.test(t) && /^\s*(def|function|func)\s+[\p{L}\p{N}_]*$/u.test(t.slice(0, h.ch))) { cm.setCursor(h.line, t.length); cm.execCommand('newlineAndIndent'); return undefined; }
+        const a = auto, c = cm.getCursor(); auto = null; return a && a.at.line === c.line && a.at.ch === c.ch && cm.isClean(a.gen) ? undefined : CodeMirror.Pass;
+      },
     };
+
+    /* 함수 만들기와 부르기 */
+    const HEAD = /^\s*(?:def|function|func)\s+([\p{L}_][\p{L}\p{N}_]*)\s*\(([^)]*)\)\s*(?::|\{|->.*\{)/u;
+    /** 지금 코드에 있는 함수: [이름, 받는 값] */
+    const made = () => { const m = new Map(); cm.eachLine((l) => { const h = HEAD.exec(l.text); if (h) m.set(h[1], h[2].trim()); }); return [...m]; };
+    /** 커서가 들어 있는 함수의 이름 */
+    function inside() {
+      const c = cm.getCursor(), cur = cm.getLine(c.line), here = HEAD.exec(cur);
+      if (here) return here[1];
+      if (lang === 'python') {
+        if ((cur.trim() ? cur.search(/\S/) : c.ch) === 0) return null;
+        for (let i = c.line - 1; i >= 0; i--) { const t = cm.getLine(i); if (/^\S/.test(t)) { const h = HEAD.exec(t); return h && h[1]; } }
+        return null;
+      }
+      let d = 0, who = null;
+      for (let i = 0; i <= c.line; i++) {
+        const t = i < c.line ? cm.getLine(i) : cur.slice(0, c.ch), h = HEAD.exec(t);
+        if (h && !d) who = h[1];
+        for (const ch of t) { if (ch === '{') d++; else if (ch === '}' && --d === 0) who = null; }
+      }
+      return d > 0 ? who : null;
+    }
+    /** 새 함수의 틀을 코드 맨 위(첫 설명 줄 아래)에 넣고, 이름을 바로 고칠 수 있게 골라 둔다 */
+    function define() {
+      const names = made().map((m) => m[0]), base = lang === 'python' ? 'my_func' : 'myFunc'; let nm = base, k = 2, at = 0;
+      while (names.includes(nm)) nm = base + k++;
+      while (at < cm.lineCount() && /^\s*(#|\/\/)/.test(cm.getLine(at))) at++;
+      const key = { python: 'def ', javascript: 'function ', swift: 'func ' }[lang];
+      cm.operation(() => {
+        if (at === cm.lineCount()) { cm.replaceRange('\n', { line: at - 1 }); }
+        cm.replaceRange(key + nm + (lang === 'python' ? '():\n\n' : '() {\n}\n\n'), { line: at, ch: 0 });
+        cm.setSelection({ line: at, ch: key.length }, { line: at, ch: key.length + nm.length });
+      });
+      cm.scrollIntoView(null); cm.focus();
+    }
+    /** 만든 함수 부르기. 그 함수 안에 커서가 있으면 끝없이 자기를 부르지 않도록 코드 맨 아래에 넣는다 */
+    function call(nm, args) {
+      cm.operation(() => {
+        const own = inside() === nm, c = own ? { line: cm.lastLine() } : cm.getCursor('to'), t = cm.getLine(c.line);
+        cm.setCursor(c.line, t.length);
+        if (own) cm.replaceRange(t.trim() ? '\n' : '', { line: c.line, ch: t.trim() ? t.length : 0 }, { line: c.line, ch: t.length }), cm.setCursor(cm.lastLine(), 0);
+        else if (t.trim()) cm.execCommand('newlineAndIndent');
+        const end = lang === 'javascript' ? ');' : ')';
+        cm.replaceSelection(nm + '(' + end);
+        if (args) { const e = cm.getCursor(); cm.setCursor(e.line, e.ch - end.length); } else newline();
+      });
+      cm.scrollIntoView(null); cm.focus();
+    }
+    /* 명령의 틀 넣기 */
+    const HOLE = /(^|[^\p{L}\p{N}_"'])(조건|수|값)(?![\p{L}\p{N}_"'])/u, col = { python: 4, javascript: 5, swift: 6 };
+    /** 이 줄에 채울 자리가 있으면 골라 둔다 */
+    function pick(line, from) {
+      const m = HOLE.exec(cm.getLine(line).slice(from)); if (!m) return false;
+      const at = from + m.index + m[1].length; cm.setSelection({ line, ch: at }, { line, ch: at + m[2].length }); return true;
+    }
+    /** 커서 자리에 넣기. 고른 자리나 그 줄의 빈자리부터 채우고, 다음 빈자리를 고른다 */
+    function inline(text) {
+      cm.operation(() => {
+        if (!cm.somethingSelected()) pick(cm.getCursor().line, 0);
+        const a = cm.getCursor('from'), plain = text.replace(/[«»]/g, '');
+        cm.replaceSelection(plain);
+        if (!text.includes('«') || !pick(a.line, a.ch)) pick(a.line, a.ch + plain.length);
+      });
+      cm.scrollIntoView(null); cm.focus();
+    }
+    /** 새 줄에 넣기. 안쪽 줄은 지금 줄의 들여쓰기에 맞춘다 */
+    function block(text) {
+      cm.operation(() => {
+        const c = cm.getCursor('to'); cm.setCursor(c.line, cm.getLine(c.line).length);
+        if (cm.getLine(c.line).trim()) cm.execCommand('newlineAndIndent');
+        const l = cm.getCursor().line, pad = /^\s*/.exec(cm.getLine(l))[0], rows = text.split('\n');
+        const p1 = rows[0].indexOf('«'), p2 = rows[0].indexOf('»') - 1, out = rows.map((r, i) => (i ? pad : '') + r.replace(/[«»]/g, '')).join('\n');
+        cm.replaceRange(out + (l === cm.lastLine() ? '\n' : ''), { line: l, ch: pad.length }, { line: l, ch: cm.getLine(l).length }); // 아래에 이어 쓸 줄을 남긴다
+        if (p1 >= 0) cm.setSelection({ line: l, ch: pad.length + p1 }, { line: l, ch: pad.length + p2 }); else cm.setCursor(l, cm.getLine(l).length);
+      });
+      cm.scrollIntoView(null); cm.focus();
+    }
+    /** 지금 코드에 있는 변수: 이름 → num(수), list(리스트), each(반복에서 꺼낸 값) */
+    function vars() {
+      const m = new Map(), set = lang === 'python' ? /^\s*([\p{L}_][\p{L}\p{N}_]*)\s*=(?!=)\s*(.*)/u : /^\s*(?:let|var|const)\s+([\p{L}_][\p{L}\p{N}_]*)[^=]*=\s*(.*)/u;
+      cm.eachLine(({ text }) => {
+        const a = set.exec(text), b = /^\s*for\s*\(?\s*(?:let\s+|const\s+|var\s+)?([\p{L}_][\p{L}\p{N}_]*)\s+(?:in|of)\s+(?!range\b|\d)/u.exec(text);
+        if (a && !m.has(a[1])) m.set(a[1], a[2][0] === '[' ? 'list' : 'num'); if (b && !m.has(b[1])) m.set(b[1], 'each');
+      });
+      return [...m];
+    }
+    function commands() {
+      const known = (lesson, level) => story.level > level || story.problems.slice(0, n).some((q) => q.lesson === lesson); // 배운 것까지만
+      const lv = (c) => c[2] <= story.level && !hidden.includes(c[0]), sc = lang === 'javascript' ? ';' : '';
+      const btn = (attr, code) => `<button ${attr}><code>${esc(code)}</code></button>`, li = (b, text) => `<li>${b} ${text}</li>`;
+      const put = (how, code, label) => btn(`data-${how}="${esc(code)}"`, label || code.replace(/[«»]/g, ''));
+      const forms = FORMS.filter((f) => known(f[0], f[1])).map((f) => { const code = f[col[lang]]; return li(put(f[2], code, code.replace(/[«»]/g, '').replace(/ \{\n\}/g, ' { }').replace(/\n/g, ' … ')), f[3]); });
+      if (known('function', 1)) forms.unshift(li(btn('data-def', { python: 'def 이름():', javascript: 'function 이름() { }', swift: 'func 이름() { }' }[lang]), '새 함수 만들기. 이름을 지어 주세요'));
+      const add = lang === 'javascript' ? 'push' : 'append';
+      const loop = (list, text) => { const code = { python: `for n in ${list}:`, javascript: `for (let n of ${list}) {\n}`, swift: `for n in ${list} {\n}` }[lang]; return li(put('block', code, code.replace('\n', ' ')), text); };
+      const mine = made().map(([f, a]) => li(btn(`data-f="${esc(f)}" data-a="${a ? 1 : ''}"`, f + '()'), '내가 만든 함수 부르기'))
+        .concat(vars().map(([v, kind]) => kind === 'each' ? li(put('inline', v), '리스트에서 꺼낸 값')
+          : kind === 'num' ? li(put('inline', v) + ' ' + put('block', `${v} = «값»${sc}`) + ' ' + put('block', `${v} += «1»${sc}`), '값 쓰기, 새로 정하기, 늘리기')
+            : li(put('block', `${v}.${add}(«값»)${sc}`), '리스트에 담기') + loop(v, '하나씩 꺼내며 반복하기')
+              + loop({ python: `reversed(${v})`, javascript: `${v}.reverse()`, swift: `${v}.reversed()` }[lang], '거꾸로 꺼내며 반복하기')));
+      const group = (title, rows) => rows.length ? `<h3>${title}</h3><ul>${rows.join('')}</ul>` : '';
+      const html = group('명령의 틀', forms) + group('내가 만든 것', mine) + group('동작과 질문', COMMANDS.filter(lv).map((c) => li(btn(`data-c="${c[0]}"`, name(c[0]) + '()'), c[1])));
+      const box = $('.cmdlist'); if (box.now === html) return;
+      box.now = html; box.innerHTML = html;
+      box.querySelectorAll('button').forEach((b) => {
+        const d = b.dataset; b.onmousedown = (e) => e.preventDefault();
+        b.onclick = () => 'def' in d ? define() : d.f ? call(d.f, d.a) : d.block ? block(d.block) : d.inline ? inline(d.inline) : insert(d.c);
+      });
+    }
     /** 명령 목록에서 고른 명령 넣기 */
     function insert(cmd) {
       cm.operation(() => {
-        if (SENSE.includes(cmd)) { cm.replaceSelection(name(cmd) + '()'); return; } // 조건에 넣는 명령은 제자리에
+        if (SENSE.includes(cmd)) { inline(name(cmd) + '()'); return; } // 조건에 넣는 명령은 제자리에
         const c = cm.getCursor('to'); cm.setCursor(c.line, cm.getLine(c.line).length);
         if (cm.getLine(c.line).trim()) cm.execCommand('newlineAndIndent');
         cm.replaceSelection(name(cmd) + '()' + (lang === 'javascript' ? ';' : ''));
@@ -239,10 +352,8 @@
         cm.addKeyMap(KEYS); cm.setCursor(cm.lineCount(), 0);
         // 휴대폰 키보드처럼 키 누름 없이 글자만 들어오는 경우
         cm.on('inputRead', (_, ch) => { if (ch.origin === '+input' && /[);]$/.test(ch.text[ch.text.length - 1]) && complete()) newline(); });
-        cm.on('change', () => { editState(); Store.setDraft(id, lang, cm.getValue()); clear(); });
-        const lv = (c) => c[2] <= story.level && !hidden.includes(c[0]);
-        $('.cmds ul').innerHTML = COMMANDS.filter(lv).map((c) => `<li><button data-c="${c[0]}"><code>${name(c[0])}()</code></button> ${c[1]}</li>`).join('');
-        $('.cmds ul').querySelectorAll('button').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => insert(b.dataset.c); });
+        cm.on('change', () => { editState(); commands(); Store.setDraft(id, lang, cm.getValue()); clear(); });
+        commands();
       }
       load(); editbar();
     }
