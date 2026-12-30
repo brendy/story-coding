@@ -4,16 +4,16 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)');
   // 결말에 정체가 밝혀지는 인물은 문제를 풀기 전 화면에 내보내지 않는다
   const SECRET = ['wolfgran', 'momturtle', 'ttoreu', 'signal'];
-  const PICK = ['sori', 'wolf', 'granny', 'hangyeol', 'cat', 'robot', 'dodam', 'captain', 'sub', 'chorong', 'octo', 'director'];
+  const PICK = ['sori', 'wolf', 'granny', 'hangyeol', 'cat', 'robot', 'dodam', 'captain', 'sub', 'chorong', 'octo', 'director', 'guard', 'ppippo', 'doldol'];
   const LINES = {
     sori: ['빵이 식기 전에 출발!', '한 번에 한 칸씩이야.'], wolf: ['꼬르륵… 아무 소리도 안 났어!', '나 안 배고파. 진짜로.'],
     hangyeol: ['범인은 이 안에 있어요.', '단서는 늘 바닥에 있죠.'], cat: ['야옹. 난 몰라.', '그 털 뭉치, 내 거 아닌데.'],
-    dodam: ['대장님, 들리세요?', '바퀴 점검 완료!'], captain: ['산소가 얼마 안 남았어.', '밖에서 노크 소리가 나…'],
+    dodam: ['대장님, 들리세요?', '바퀴 점검 완료!'], ppippo: ['택배 왔습니다! 삐뽀!', '문 앞에 두고 갈게요.'], captain: ['산소가 얼마 안 남았어.', '밖에서 노크 소리가 나…'],
     sub: ['출발 준비 완료!', '오늘도 바다 청소다!'], chorong: ['우리 엄마 보셨어요?', '저도 같이 갈래요!'],
   };
   const GUIDE = { forest: 'granny', museum: 'cat', mars: 'captain', sea: 'octo' };
   const HEROES = { forest: 'sori', museum: 'hangyeol', mars: 'dodam', sea: 'sub' };
-  const PAIR = { forest: ['sori', 'wolf'], museum: ['hangyeol', 'cat'], mars: ['dodam', 'captain'], sea: ['sub', 'chorong'] };
+  const PAIR = { forest: ['sori', 'wolf'], museum: ['hangyeol', 'cat'], mars: ['dodam', 'ppippo'], sea: ['sub', 'chorong'] };
 
   /** 살아 있는 얼굴: 눈동자에 표시를 달아 깜박이고 마우스를 따라 보게 한다 */
   let seed = 0;
@@ -34,7 +34,7 @@
   const scene = (id) => { const s = SCENE[id] || SCENE.forest; return `<svg class="scenery" viewBox="0 0 600 232" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><rect width="600" height="232" fill="${s.sky}"/>${s.body}</svg>`; };
 
   /* ---------- 첫 화면 무대 ---------- */
-  const PERCH = [['forest', 'move()', ['sori', 'wolf']], ['museum', 'if', ['cat', 'hangyeol']], ['mars', 'while', ['dodam', 'captain']], ['sea', 'def', ['chorong', 'sub']]];
+  const PERCH = [['forest', 'move()', ['sori', 'wolf']], ['museum', 'if', ['cat', 'hangyeol']], ['mars', 'while', ['dodam', 'ppippo']], ['sea', 'def', ['chorong', 'sub']]];
   const actor = (id) => `<button class="actor a-${id}" data-who="${id}">${face(id)}</button>`;
   const stage = () => `<div class="stage">${PERCH.map(([id, code, who], i) => `<div class="perch p${i} t-${id}"><div class="crew">${who.map(actor).join('')}</div><div class="cmd" aria-hidden="true">${code}</div></div>`).join('')}</div>`;
   const night = () => {
@@ -65,7 +65,7 @@
   /* ---------- 표지 속 산책 ---------- */
   const PARK = {
     forest: { map: ['.o..#o', '#..W..', '>.o...'], actors: { W: 'wolf' } }, museum: { map: ['o....#', '.#C#.o', '>...o.'], actors: { C: 'cat' } },
-    mars: { map: ['..#..o', 'o....#', '>..#..'] }, sea: { map: ['o..#..', '..o..o', '>.#...'] },
+    mars: { map: ['..P..o', 'o....#', '>..K..'], actors: { P: 'ppippo', K: 'doldol' } }, sea: { map: ['o..#..', '..o..o', '>.#...'] },
   };
   /** 주인공이 표지의 작은 세계를 마음대로 돌아다닌다. 화면에 보일 때만 움직인다 */
   function walkers(list) {
@@ -105,7 +105,7 @@
   }, { passive: true });
 
   /** 별명으로 고른 기본 얼굴 */
-  const avatar = () => { const f = Store.face; if (PICK.includes(f)) return f; let h = 0; for (const c of Store.me) h = (h * 31 + c.codePointAt(0)) % 9973; return PICK[h % PICK.length]; };
+  const avatar = () => { const f = Store.face; if (PICK.includes(f)) return f; let h = 0; for (const c of Store.me) h = (h * 31 + c.codePointAt(0)) % 9973; return PICK[h % 12]; }; // 처음 12명으로 고정해, 캐릭터가 늘어도 이미 쓰던 기본 얼굴은 그대로
   /** 윗줄의 길: 푼 문제만큼 내 캐릭터가 앞으로 걸어간다 */
   function trail(el) {
     let done = 0, all = 0;
