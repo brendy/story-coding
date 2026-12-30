@@ -95,12 +95,19 @@
         toolbox: toolbox(level, hidden || []), theme, renderer: 'zelos', sounds: false, trashcan: true, media: 'https://cdn.jsdelivr.net/npm/blockly@11.2.1/media/',
         zoom: { controls: true, startScale: 0.85, minScale: 0.4, maxScale: 1.6 }, move: { scrollbars: true, drag: true, wheel: true }, grid: { spacing: 40, length: 2, colour: '#D5DCE1' },
       });
+      Blockly.Events.disable(); // 불러오기는 ‘취소’ 대상이 아니다
       try { Blockly.serialization.workspaces.load(saved || start(el), ws); } catch (e) { ws.clear(); Blockly.serialization.workspaces.load(start(el), ws); }
+      Blockly.Events.enable();
       ws.addChangeListener(Blockly.Events.disableOrphans); // 어디에도 붙지 않은 블록은 실행하지 않는다
-      ws.addChangeListener((e) => { if (!e.isUiEvent && e.type !== Blockly.Events.FINISHED_LOADING) onChange(); });
+      ws.addChangeListener((e) => { onChange(!e.isUiEvent && e.type !== Blockly.Events.FINISHED_LOADING); });
       return ws;
     },
     unmount() { if (this.ws) { this.ws.dispose(); this.ws = null; } },
+    get selected() { const b = Blockly.common.getSelected(); return this.ws && b && b.workspace === this.ws && b.isDeletable && b.isDeletable() && b.dispose ? b : null; },
+    can() { return { undo: this.ws.getUndoStack().length > 0, redo: this.ws.getRedoStack().length > 0, line: !!this.selected, all: this.ws.getAllBlocks(false).some((b) => b.isDeletable()) }; },
+    group(fn) { Blockly.Events.setGroup(true); try { fn(); } finally { Blockly.Events.setGroup(false); } },
+    removeSelected() { const b = this.selected; if (b) this.group(() => b.dispose(true, true)); }, // 아래에 붙은 블록은 남긴다
+    removeAll() { this.group(() => this.ws.getAllBlocks(false).forEach((b) => { if (!b.isDeadOrDying() && b.isDeletable()) b.dispose(false); })); },
     save() { return Blockly.serialization.workspaces.save(this.ws); },
     js(ws) {
       JS.STATEMENT_PREFIX = '__t(%1);\n'; JS.INFINITE_LOOP_TRAP = '__t(%1);\n';

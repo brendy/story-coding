@@ -1,5 +1,4 @@
-/* 별명, 점수, 작성 중인 코드를 이 브라우저(localStorage)에만 저장한다.
- * 온라인 랭킹을 붙이려면 이 파일의 addScore와 ranking만 바꾸면 된다. */
+/* 별명, 점수, 작성 중인 코드를 이 브라우저(localStorage)에만 저장한다. */
 (function () {
   'use strict';
   const KEY = 'story-coding:v1', GUEST = '손님';
@@ -39,19 +38,6 @@
     },
     draft: (pid, lang) => db.drafts[pid + ':' + lang],
     setDraft(pid, lang, v) { db.drafts[pid + ':' + lang] = v; save(); },
-    /** pid가 없으면 전체 합계, 있으면 그 문제의 순위 */
-    ranking(pid) {
-      const rows = Object.keys(db.users).map((k) => {
-        const s = db.users[k].scores, name = k.slice(1);
-        if (pid) return s[pid] ? { name, score: s[pid].score, lines: s[pid].lines, lang: s[pid].lang, at: s[pid].at } : null;
-        const v = Object.values(s);
-        return v.length ? { name, score: v.reduce((a, x) => a + x.score, 0), solved: v.length, at: Math.max(...v.map((x) => x.at)) } : null;
-      }).filter(Boolean);
-      const cmp = (a, b) => b.score - a.score || (pid ? a.lines - b.lines : b.solved - a.solved);
-      rows.sort((a, b) => cmp(a, b) || a.at - b.at);
-      rows.forEach((r, i) => { r.rank = i && cmp(rows[i - 1], r) === 0 ? rows[i - 1].rank : i + 1; });
-      return rows;
-    },
     clearScores() { db.users = {}; save(); },
   };
 })();

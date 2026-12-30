@@ -1,4 +1,4 @@
-/* 화면: 처음(스토리 고르기), 문제 풀기, 랭킹 */
+/* 화면: 처음(스토리 고르기), 문제 풀기 */
 (function () {
   'use strict';
   const $ = (s, r) => (r || document).querySelector(s);
@@ -16,7 +16,7 @@
 
   /* ---------- 처음 화면 ---------- */
   function home() {
-    document.title = '이야기 코딩';
+    document.title = '코드 픽션';
     const total = STORIES.reduce((a, s) => a + s.problems.length, 0);
     const done = STORIES.reduce((a, s) => a + s.problems.filter((p, i) => Store.score(pid(s, i + 1))).length, 0);
     main.className = 'home';
@@ -34,25 +34,12 @@
     });
   }
 
-  /* ---------- 랭킹 ---------- */
-  function rank(sel) {
-    document.title = '랭킹 · 이야기 코딩';
-    main.className = 'rank';
-    const rows = Store.ranking(sel);
-    main.innerHTML = `<h1>랭킹</h1><p>이 기기의 이 브라우저에서 푼 기록만 모아요. 점수가 같으면 ${sel ? '코드가 짧은' : '더 많은 문제를 푼'} 사람이 앞서요.</p>
-      <label class="field">보기 <select id="rank-sel"><option value="">전체 합계</option>${STORIES.map((s) => `<optgroup label="${esc(s.title)}">${s.problems.map((p, i) => `<option value="${pid(s, i + 1)}"${sel === pid(s, i + 1) ? ' selected' : ''}>${i + 1}. ${esc(p.title)}</option>`).join('')}</optgroup>`).join('')}</select></label>
-      ${rows.length ? `<table><thead><tr><th>순위</th><th>별명</th><th class="n">점수</th>${sel ? '<th class="n">줄 수</th><th>언어</th>' : '<th class="n">푼 문제</th>'}</tr></thead><tbody>${rows.map((r) => `<tr${r.name === Store.me ? ' class="me"' : ''}><td><b class="r${r.rank}">${r.rank}</b></td><td>${esc(r.name)}${r.name === Store.me ? ' (나)' : ''}</td><td class="n">${r.score}</td>${sel ? `<td class="n">${r.lines}</td><td>${LANGS[r.lang] || ''}</td>` : `<td class="n">${r.solved}</td>`}</tr>`).join('')}</tbody></table>
-      <button class="quiet" id="wipe">이 기기의 랭킹 모두 지우기</button>` : `<p class="empty">아직 기록이 없어요. 문제를 하나 풀면 여기에 이름이 올라가요. <a href="#/">문제 고르기</a></p>`}`;
-    $('#rank-sel').onchange = (e) => { location.hash = '#/rank' + (e.target.value ? '/' + e.target.value : ''); };
-    if ($('#wipe')) $('#wipe').onclick = () => { if (confirm('모든 별명의 점수와 힌트 기록을 지울까요? 되돌릴 수 없어요.')) { Store.clearScores(); rank(sel); } };
-  }
-
   /* ---------- 문제 풀기 ---------- */
   function play(story, n) {
     const p = story.problems[n - 1], id = pid(story, n), hidden = p.hidden || [], W = wordsOf(story, p);
-    document.title = p.title + ' · 이야기 코딩';
+    document.title = p.title + ' · 코드 픽션';
     if (['Sk', 'Blocks', 'CodeMirror', 'acorn'].some((k) => !window[k])) { // 외부 도구를 못 불러온 경우
-      main.className = 'rank';
+      main.className = 'notice';
       main.innerHTML = '<h1>편집기를 불러오지 못했어요</h1><p class="empty">인터넷 연결을 확인하고 새로고침해 주세요. 학교 망이라면 cdn.jsdelivr.net과 cdnjs.cloudflare.com 접속이 막혀 있을 수 있으니 선생님께 알려 주세요.</p>';
       return;
     }
@@ -70,10 +57,11 @@
         <div class="tabs" role="tablist" aria-label="프로그래밍 언어">${Object.keys(LANGS).map((l) => `<button role="tab" data-l="${l}">${LANG_FULL[l]}</button>`).join('')}</div>
         <div class="runbar"><button class="run">▶ 실행</button><button class="step">한 단계</button><button class="reset">처음으로</button>
           <label class="speed">빠르기 <input type="range" min="0" max="4" value="${speed}"></label></div>
+        <div class="editbar" role="toolbar" aria-label="편집"></div>
         <div class="editor"></div>
         <details class="pyview" hidden><summary>파이썬 코드로 보기</summary><pre></pre></details>
+        <details class="card cmds" open><summary>쓸 수 있는 명령</summary><p class="small">누르면 코드에 들어가고 다음 줄로 넘어가요. ‘~나요?’로 끝나는 명령은 커서 자리에 들어가요.</p><ul></ul></details>
         <details class="card lesson" open><summary>배울 내용: ${LESSONS[p.lesson].title}</summary><p>${LESSONS[p.lesson].text}</p><div class="ex"></div></details>
-        <details class="card cmds"><summary>쓸 수 있는 명령</summary><p class="small">누르면 코드에 들어가요.</p><ul></ul></details>
         <div class="card hints"><h2>힌트</h2><ol></ol><button class="quiet hint"></button></div>
       </section></div>`;
 
@@ -141,11 +129,11 @@
       if (r.error) highlight(r.error.loc, true);
       const printed = out.length ? `<pre class="out" aria-label="출력">${esc(out.slice(0, 50).join('\n'))}</pre>` : '';
       if (res.solved) {
-        const last = n === story.problems.length, si = STORIES.indexOf(story), nx = !last ? `#/p/${story.id}/${n + 1}` : STORIES[si + 1] ? `#/p/${STORIES[si + 1].id}/1` : '#/rank';
+        const last = n === story.problems.length, si = STORIES.indexOf(story), nx = !last ? `#/p/${story.id}/${n + 1}` : STORIES[si + 1] ? `#/p/${STORIES[si + 1].id}/1` : '#/';
         $('.result').innerHTML = `<section class="after"><h2>${last ? '마지막 장면' : '다음 장면'}</h2>${script(story, p.after)}${last ? '<p class="end">끝</p>' : ''}</section><div class="msg win"><p class="big"><b>${res.score}</b>점 ${res.best && !res.first ? '<span>최고 기록!</span>' : ''}</p>
           <dl><dt>목표 달성</dt><dd>${res.parts.goal} / 70</dd><dt>간결한 코드 (${res.lines}줄, 기준 ${p.par}줄)</dt><dd>${res.parts.short} / 20</dd><dt>힌트 아끼기</dt><dd>${res.parts.hint} / 10</dd></dl>
-          ${Store.me === Store.GUEST ? '<p>별명을 정하면 랭킹에 내 이름으로 올라가요. <button class="link name2">별명 정하기</button></p>' : ''}
-          <p class="act"><a class="btn" href="${nx}">${!last ? '다음 문제' : STORIES[si + 1] ? '다음 이야기' : '랭킹 보기'}</a> <a href="#/rank/${id}">이 문제 랭킹</a></p></div>${printed}`;
+          ${Store.me === Store.GUEST ? '<p>이 기기를 여러 명이 쓴다면 별명을 정해 기록을 나눠 보세요. <button class="link name2">별명 정하기</button></p>' : ''}
+          <p class="act"><a class="btn" href="${nx}">${!last ? '다음 문제' : STORIES[si + 1] ? '다음 이야기' : '처음으로'}</a></p></div>${printed}`;
         if ($('.name2')) $('.name2').onclick = askName;
         main.querySelectorAll('.steps a')[n - 1].classList.add('done');
       } else {
@@ -162,6 +150,67 @@
     $('.reset').onclick = () => { stop(); res = null; fi = 0; unmark(); $('.result').innerHTML = ''; load(); };
     $('.speed input').oninput = (e) => { speed = +e.target.value; };
 
+    /* 편집 버튼 */
+    const EDITS = [['undo', '↶ 취소', '방금 한 일 되돌리기'], ['redo', '↷ 다시', '취소한 일 다시 하기'], ['line', '줄 지우기', '커서가 있는 줄 지우기'],
+      ['indent', '들여쓰기 →', '한 단계 안으로 넣기'], ['outdent', '← 내어쓰기', '한 단계 밖으로 빼기'], ['all', '모두 지우기', '전부 지우기. 취소로 되돌릴 수 있어요']];
+    function editState() {
+      const c = cm ? { undo: cm.historySize().undo > 0, redo: cm.historySize().redo > 0, all: !!cm.getValue(), line: !!cm.getValue(), indent: true, outdent: true } : Blocks.can();
+      main.querySelectorAll('.editbar button').forEach((b) => { b.disabled = !c[b.dataset.e]; });
+    }
+    function edit(k) {
+      if (!cm) {
+        if (k === 'undo' || k === 'redo') Blocks.ws.undo(k === 'redo'); else if (k === 'line') Blocks.removeSelected(); else Blocks.removeAll();
+        return;
+      }
+      if (k === 'all') cm.setSelection({ line: 0, ch: 0 }, { line: cm.lineCount(), ch: 0 }), cm.replaceSelection('');
+      else cm.execCommand({ undo: 'undo', redo: 'redo', line: 'deleteLine', indent: 'indentMore', outdent: 'indentLess' }[k]);
+      cm.focus();
+    }
+    function editbar() {
+      const bl = lang === 'blocks';
+      $('.editbar').innerHTML = EDITS.filter((x) => !bl || !/dent/.test(x[0])).map(([k, t, tip]) => `<button data-e="${k}" title="${bl && k === 'line' ? '노란 테두리로 고른 블록 지우기' : tip}">${bl && k === 'line' ? '고른 블록 지우기' : t}</button>`).join('');
+      main.querySelectorAll('.editbar button').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => edit(b.dataset.e); });
+      editState();
+    }
+
+    /* 명령을 다 쓰면 다음 줄로 넘어가기 */
+    let auto = null; // 자동으로 넘어온 자리. 바로 이어 누른 Enter는 한 번 무시한다
+    const SENSE = ['front_is_clear', 'left_is_clear', 'right_is_clear', 'object_here', 'has_item', 'at_goal', 'scan'];
+    const newline = () => { cm.execCommand('newlineAndIndent'); auto = { at: cm.getCursor(), gen: cm.changeGeneration() }; };
+    /** 이 줄이 완성된 명령 하나인가? 예: move(), report(count) */
+    function complete() {
+      const c = cm.getCursor(), t = cm.getLine(c.line);
+      if (t.slice(c.ch).trim()) return false;
+      const m = /^\s*([\p{L}_][\p{L}\p{N}_]*)(\(.*\))(;?)$/u.exec(t.slice(0, c.ch));
+      if (!m || (lang === 'javascript') !== !!m[3]) return false;
+      if (['if', 'while', 'for', 'elif', 'switch', 'return', 'not', 'repeat'].includes(m[1]) || SENSE.some((s) => name(s) === m[1])) return false;
+      let d = 0; const s = m[2].replace(/"[^"]*"|'[^']*'/g, '');
+      for (let i = 0; i < s.length; i++) { if (s[i] === '(') d++; if (s[i] === ')' && --d === 0 && i < s.length - 1) return false; }
+      return d === 0;
+    }
+    const typed = (ch) => () => {
+      const c = cm.getCursor();
+      if (ch === ')' && !cm.somethingSelected() && cm.getLine(c.line)[c.ch] === ')') cm.setCursor(c.line, c.ch + 1); // 자동으로 닫힌 괄호를 지나간다
+      else cm.replaceSelection(ch, 'end', '+input');
+      if (complete()) newline();
+    };
+    const KEYS = {
+      "')'": typed(')'), "';'": typed(';'),
+      Enter: () => { const a = auto, c = cm.getCursor(); auto = null; return a && a.at.line === c.line && a.at.ch === c.ch && cm.isClean(a.gen) ? undefined : CodeMirror.Pass; },
+    };
+    /** 명령 목록에서 고른 명령 넣기 */
+    function insert(cmd) {
+      cm.operation(() => {
+        if (SENSE.includes(cmd)) { cm.replaceSelection(name(cmd) + '()'); return; } // 조건에 넣는 명령은 제자리에
+        const c = cm.getCursor('to'); cm.setCursor(c.line, cm.getLine(c.line).length);
+        if (cm.getLine(c.line).trim()) cm.execCommand('newlineAndIndent');
+        cm.replaceSelection(name(cmd) + '()' + (lang === 'javascript' ? ';' : ''));
+        if (cmd === 'report' || cmd === 'say') { const e = cm.getCursor(); cm.setCursor(e.line, e.ch - (lang === 'javascript' ? 2 : 1)); } // 괄호 안에 값을 쓰도록
+        else newline();
+      });
+      cm.scrollIntoView(null); cm.focus();
+    }
+
     /* 편집기 */
     const name = (c) => lang === 'python' ? c : World.camel(c);
     function editor() {
@@ -174,17 +223,20 @@
       $('.ex').innerHTML = lang === 'blocks' ? `<p>${L.blocks}</p>` : `<pre>${esc(L[lang])}</pre>`;
       if (lang === 'blocks') {
         const view = () => { $('.pyview pre').textContent = Blocks.python(); };
-        Blocks.mount(box, story.level, hidden, saved, () => { Store.setDraft(id, 'blocks', Blocks.save()); clear(); view(); }); view();
+        Blocks.mount(box, story.level, hidden, saved, (changed) => { if (changed) { Store.setDraft(id, 'blocks', Blocks.save()); clear(); view(); } editState(); }); view();
       } else {
         cm = CodeMirror(box, { value: saved == null ? EMPTY[lang] : saved, mode: lang, lineNumbers: true, indentUnit: lang === 'javascript' ? 2 : 4, matchBrackets: true, autoCloseBrackets: true, viewportMargin: Infinity,
           extraKeys: { Tab: (c) => c.somethingSelected() ? c.indentSelection('add') : c.replaceSelection(' '.repeat(c.getOption('indentUnit'))), 'Shift-Tab': (c) => c.indentSelection('subtract'), 'Cmd-Enter': () => $('.run').click(), 'Ctrl-Enter': () => $('.run').click(), Esc: () => $('.run').focus() } });
         cm.getInputField().setAttribute('aria-label', LANGS[lang] + ' 코드 편집기. Esc를 누르면 편집기에서 나갑니다.');
-        cm.on('change', () => { Store.setDraft(id, lang, cm.getValue()); clear(); });
+        cm.addKeyMap(KEYS); cm.setCursor(cm.lineCount(), 0);
+        // 휴대폰 키보드처럼 키 누름 없이 글자만 들어오는 경우
+        cm.on('inputRead', (_, ch) => { if (ch.origin === '+input' && /[);]$/.test(ch.text[ch.text.length - 1]) && complete()) newline(); });
+        cm.on('change', () => { editState(); Store.setDraft(id, lang, cm.getValue()); clear(); });
         const lv = (c) => c[2] <= story.level && !hidden.includes(c[0]);
-        $('.cmds ul').innerHTML = COMMANDS.filter(lv).map((c) => `<li><button data-c="${name(c[0])}()"><code>${name(c[0])}()</code></button> ${c[1]}</li>`).join('');
-        $('.cmds ul').querySelectorAll('button').forEach((b) => { b.onclick = () => { cm.replaceSelection(b.dataset.c); cm.focus(); }; });
+        $('.cmds ul').innerHTML = COMMANDS.filter(lv).map((c) => `<li><button data-c="${c[0]}"><code>${name(c[0])}()</code></button> ${c[1]}</li>`).join('');
+        $('.cmds ul').querySelectorAll('button').forEach((b) => { b.onmousedown = (e) => e.preventDefault(); b.onclick = () => insert(b.dataset.c); });
       }
-      load();
+      load(); editbar();
     }
     main.querySelectorAll('.tabs button').forEach((b) => { b.onclick = () => { if (b.dataset.l !== lang) { lang = Store.lang = b.dataset.l; editor(); } }; });
 
@@ -220,6 +272,10 @@
   function askName() { $('#name-in').value = Store.me === Store.GUEST ? '' : Store.me; dlg.showModal(); }
   function showName() { $('#name-btn').textContent = Store.me === Store.GUEST ? '별명 정하기' : Store.me; }
   $('#name-btn').onclick = askName;
+  $('#wipe').onclick = () => {
+    if (!confirm('이 기기에 저장된 모든 별명의 점수와 힌트 기록을 지울까요? 되돌릴 수 없어요.')) return;
+    Store.clearScores(); dlg.close(); route();
+  };
   $('#name-cancel').onclick = () => dlg.close();
   $('#name-form').onsubmit = (e) => {
     e.preventDefault();
@@ -232,7 +288,7 @@
     const h = decodeURIComponent(location.hash).split('/').slice(1);
     const s = STORIES.find((x) => x.id === h[1]), n = +h[2];
     const ok = s && s.problems[n - 1];
-    if (h[0] === 'p' && ok) play(s, n); else { Sound.music(null); if (h[0] === 'rank') rank(ok ? pid(s, n) : ''); else home(); }
+    if (h[0] === 'p' && ok) play(s, n); else { Sound.music(null); home(); }
     scrollTo(0, 0);
   }
   addEventListener('hashchange', route);

@@ -3,23 +3,23 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>이야기 코딩</title>
+<title>코드 픽션</title>
 <meta name="description" content="동화, 사건 해결, 과학 소설 속 문제를 블록, 파이썬, 자바스크립트, Swift로 푸는 프로그래밍 학습 사이트">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2317464F'/%3E%3Cpath d='M20 16L48 32L20 48Z' fill='%23F2B632'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
-<header class="top"><a class="brand" href="#/">이야기 코딩</a><nav><a href="#/">이야기</a><a href="#/rank">랭킹</a><button id="sound-btn" class="plain" title="효과음과 배경음악 설정">소리</button><button id="name-btn" title="별명 바꾸기"></button></nav></header>
+<header class="top"><a class="brand" href="#/">코드 픽션</a><nav><a href="#/">이야기</a><button id="sound-btn" class="plain" title="효과음과 배경음악 설정">소리</button><button id="name-btn" title="별명 바꾸기"></button></nav></header>
 <main id="main"><p>불러오는 중이에요…</p></main>
 <dialog id="sound-dlg" aria-labelledby="sound-h"><h2 id="sound-h">소리 설정</h2>
 <div class="snd"><label><input type="checkbox" id="fx-on"> 효과음</label><input type="range" id="fx-vol" min="0" max="100" step="5" aria-label="효과음 크기"><output id="fx-num"></output></div>
 <div class="snd"><label><input type="checkbox" id="music-on"> 배경음악</label><input type="range" id="music-vol" min="0" max="100" step="5" aria-label="배경음악 크기"><output id="music-num"></output></div>
 <p class="small">배경음악은 문제 화면에서 나오고, 문제마다 곡이 달라요.</p><div class="row"><button type="button" id="sound-close" class="btn">닫기</button></div></dialog>
 <dialog id="name-dlg" aria-labelledby="name-h"><form id="name-form"><h2 id="name-h">별명 정하기</h2>
-<p>랭킹에 보일 이름이에요. 실명이나 학번 대신 별명을 써 주세요. 이 기기에만 저장돼요.</p>
+<p>별명마다 점수와 힌트 기록이 따로 저장돼요. 실명이나 학번 대신 별명을 써 주세요. 이 기기에만 저장돼요.</p>
 <label class="field">별명 (12자까지) <input id="name-in" maxlength="12" autocomplete="off"></label><p id="name-err" class="err" role="alert"></p>
-<div class="row"><button type="submit" class="btn">저장</button><button type="button" id="name-cancel" class="quiet">취소</button></div></form></dialog>
+<div class="row"><button type="submit" class="btn">저장</button><button type="button" id="name-cancel" class="quiet">취소</button></div><p class="small wipe"><button type="button" id="wipe" class="link">이 기기의 점수 기록 모두 지우기</button></p></form></dialog>
 <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js" integrity="sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js" integrity="sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g" crossorigin="anonymous"></script>
 <script src="https://cdn.jsdelivr.net/npm/acorn@8.14.0/dist/acorn.js" integrity="sha384-QoXUlHTFkLIpGEiQL1Rr+czKBhMO4sCNoX37mnWcXTrISFO/a6PC4dpqecmGuIjz" crossorigin="anonymous"></script>
@@ -34,19 +34,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/swift/swift.min.js" integrity="sha384-VTJz9HPfJaa5K8kZ0ZXEuy/7QvNcfOnN23vIZPz4kNfubM9ide6/mXfbzMkk+SWN" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js" integrity="sha384-LjCI3E8qhhxXZvu7+FCvqx9eZYSowFvuJ7z54KsgI/BDPGKEuysqCg/vYiKHvC4Y" crossorigin="anonymous"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js" integrity="sha384-69mJoUoPPF/C7qPs6lLjvXvrt6w225+rmxWqGO3a1glVjITdnnwPQOtG9FRTd2Ni" crossorigin="anonymous"></script>
-<script src="js/lessons.js?v=2"></script>
-<script src="stories/forest.js?v=2"></script>
-<script src="stories/museum.js?v=2"></script>
-<script src="stories/mars.js?v=2"></script>
-<script src="stories/sea.js?v=2"></script>
-<script src="js/world.js?v=2"></script>
-<script src="js/swift.js?v=2"></script>
-<script src="js/runners.js?v=2"></script>
-<script src="js/blocks.js?v=2"></script>
-<script src="js/art.js?v=2"></script>
-<script src="js/board.js?v=2"></script>
-<script src="js/store.js?v=2"></script>
-<script src="js/sound.js?v=2"></script>
-<script src="js/app.js?v=2"></script>
+<script src="js/lessons.js?v=3"></script>
+<script src="stories/forest.js?v=3"></script>
+<script src="stories/museum.js?v=3"></script>
+<script src="stories/mars.js?v=3"></script>
+<script src="stories/sea.js?v=3"></script>
+<script src="js/world.js?v=3"></script>
+<script src="js/swift.js?v=3"></script>
+<script src="js/runners.js?v=3"></script>
+<script src="js/blocks.js?v=3"></script>
+<script src="js/art.js?v=3"></script>
+<script src="js/board.js?v=3"></script>
+<script src="js/store.js?v=3"></script>
+<script src="js/sound.js?v=3"></script>
+<script src="js/app.js?v=3"></script>
 </body>
 </html>
