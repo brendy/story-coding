@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>이야기 코딩</title>
+<meta name="description" content="동화, 사건 해결, 과학 소설 속 문제를 블록, 파이썬, 자바스크립트, Swift로 푸는 프로그래밍 학습 사이트">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%2317464F'/%3E%3Cpath d='M20 16L48 32L20 48Z' fill='%23F2B632'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT" crossorigin="anonymous">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<header class="top"><a class="brand" href="#/">이야기 코딩</a><nav><a href="#/">이야기</a><a href="#/rank">랭킹</a><button id="name-btn" title="별명 바꾸기"></button></nav></header>
+<main id="main"><p>불러오는 중이에요…</p></main>
+<dialog id="name-dlg" aria-labelledby="name-h"><form id="name-form"><h2 id="name-h">별명 정하기</h2>
+<p>랭킹에 보일 이름이에요. 실명이나 학번 대신 별명을 써 주세요. 이 기기에만 저장돼요.</p>
+<label class="field">별명 (12자까지) <input id="name-in" maxlength="12" autocomplete="off"></label><p id="name-err" class="err" role="alert"></p>
+<div class="row"><button type="submit" class="btn">저장</button><button type="button" id="name-cancel" class="quiet">취소</button></div></form></dialog>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js" integrity="sha384-xKdsXwmsmIOznHB5nMknv/xlle/iCeNcEabalNUx5oSJIBHdxM1Qfnb50Y/w1zRU" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js" integrity="sha384-b3ccRbwiT8uaTe6Waa6GHLF96Yp3wDxTEVKf885pMqeZUqj4hG2zY3rwMD7WmX1g" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/acorn@8.14.0/dist/acorn.js" integrity="sha384-QoXUlHTFkLIpGEiQL1Rr+czKBhMO4sCNoX37mnWcXTrISFO/a6PC4dpqecmGuIjz" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/blockly_compressed.js" integrity="sha384-XUHBNjMPAtrIE6CLgbmj7dgkwR+ypOe+b/r3dB6x5jYQvh7zy4ZwTuMgKx52NOsJ" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/blocks_compressed.js" integrity="sha384-nVOdd0Fo6mzJEbg/7pJuIqKgzjMM/LX/1aarh7KWoWOGi9kpP1v8eBaWCCUAfoVq" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/javascript_compressed.js" integrity="sha384-g5MwKetScOpoQzbWDQdzv0g22FS3ohY7l9nyjlnrCPpnl/0F+66Fgz0bnsvDi7Wt" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/python_compressed.js" integrity="sha384-qOlG7ytuCQ1Bvb0iJllFgB2vhEKBFTGWrDtQhWFrnS1UYRLPjqEx3CIMZz4I0rs3" crossorigin="anonymous"></script>
+<script src="https://cdn.jsdelivr.net/npm/blockly@11.2.1/msg/ko.js" integrity="sha384-7Kxri7z7aco7EtXgOpGicGkbuuwWp+LGYe3Z43yHG2Yt/zTF1P0iOyndIk23b0OD" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/python/python.min.js" integrity="sha384-Xy+2exU6lBoT4OpUOtnQb+cUpn+nlJQEHvRobWVtwz6wIsw4oNoO7xyd/l8rYgMy" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/javascript/javascript.min.js" integrity="sha384-g0o+WW9mdIxA7LaaCKTkRm0M5TVT+Bb4s9eocxPsI2G0Xm0POG9iD6G6qP1IIsfS" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/swift/swift.min.js" integrity="sha384-VTJz9HPfJaa5K8kZ0ZXEuy/7QvNcfOnN23vIZPz4kNfubM9ide6/mXfbzMkk+SWN" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/matchbrackets.min.js" integrity="sha384-LjCI3E8qhhxXZvu7+FCvqx9eZYSowFvuJ7z54KsgI/BDPGKEuysqCg/vYiKHvC4Y" crossorigin="anonymous"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/addon/edit/closebrackets.min.js" integrity="sha384-69mJoUoPPF/C7qPs6lLjvXvrt6w225+rmxWqGO3a1glVjITdnnwPQOtG9FRTd2Ni" crossorigin="anonymous"></script>
+<script src="js/lessons.js"></script>
+<script src="stories/forest.js"></script>
+<script src="stories/museum.js"></script>
+<script src="stories/mars.js"></script>
+<script src="stories/sea.js"></script>
+<script src="js/world.js"></script>
+<script src="js/swift.js"></script>
+<script src="js/runners.js"></script>
+<script src="js/blocks.js"></script>
+<script src="js/board.js"></script>
+<script src="js/store.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
